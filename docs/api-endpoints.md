@@ -1,0 +1,839 @@
+# API Endpoints
+
+Planning document for the Family Command Center REST API.
+
+> **Status:** nothing below is implemented. This file records the intended
+> shape of the API so the frontend and backend can be built against the same
+> contract. Treat every route here as a proposal until it ships.
+
+The API is split into two tiers so work can be prioritized:
+
+- **[Core MVP](#part-1--core-mvp)** — everything required for a demo-able,
+  submittable product. Build this first, in the order listed.
+- **[Future features](#part-2--future-features)** — deliberately deferred.
+  Nothing in Part 2 blocks the MVP.
+
+---
+
+## Conventions
+
+- Base URL: `/api` (local: `http://localhost:8000/api`)
+- All requests and responses are JSON (`Content-Type: application/json`).
+- Authentication: DRF `TokenAuthentication`, sent as
+  `Authorization: Token <token>`.
+- Collection routes are plural and trailing-slashed, per Django defaults.
+- List endpoints are paginated: `?page=`, `?page_size=`.
+- Timestamps are ISO 8601 in UTC. Calendar-facing dates are plain `YYYY-MM-DD`
+  rendered in the household's timezone.
+- Every write is scoped to the caller's household; see
+  [Permissions and scoping](#permissions-and-scoping).
+
+### Standard status codes
+
+| Code | Meaning |
+| --- | --- |
+| 200 | OK |
+| 201 | Created |
+| 204 | Deleted, no body |
+| 400 | Validation error |
+| 401 | Missing or invalid token |
+| 403 | Authenticated but not permitted (wrong role, or wrong household) |
+| 404 | Not found, or outside the caller's household |
+| 409 | Conflict (e.g. already in a household, mission already approved) |
+| 429 | Rate limited |
+| 503 | Upstream provider unavailable and no cached copy to serve |
+
+### Error body
+
+```json
+{
+  "detail": "Only a parent can approve a mission.",
+  "code": "parent_role_required"
+}
+```
+
+Field-level validation errors use DRF's default shape:
+
+```json
+{ "xp_value": ["Ensure this value is less than or equal to 500."] }
+```
+
+---
+
+# Part 1 — Core MVP
+
+## Authentication
+
+DRF's built-in `rest_framework.authtoken`. One long-lived token per user,
+created at login and destroyed at logout. There is **no refresh endpoint** —
+tokens do not expire on a timer; logging out invalidates them.
+
+| Method | Path | Purpose | Auth |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register/` | Create a user account | public |
+| POST | `/api/auth/login/` | Exchange credentials for a token | public |
+| POST | `/api/auth/logout/` | Invalidate the current token | any |
+| GET, PATCH | `/api/auth/me/` | Read or update the current user profile | any |
+
+**`POST /api/auth/login/`**
+
+```json
+{ "username": "dad", "password": "..." }
+```
+
+```json
+{
+  "token": "9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b",
+  "user_id": 1,
+  "role": "parent",
+  "household_id": 1
+}
+```
+
+Every subsequent request sends:
+
+```
+Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b
+```
+
+**`GET /api/auth/me/`** returns the user plus their membership context:
+
+```json
+{
+  "id": 1,
+  "username": "dad",
+  "email": "dad@example.com",
+  "first_name": "Steve",
+  "role": "parent",
+  "household": { "id": 1, "name": "The Lawsons" },
+  "avatar_color": "#4F46E5",
+  "xp_total": null,
+  "level": null
+}
+```
+
+**`PATCH /api/auth/me/`** accepts `first_name`, `last_name`, `email`, and
+`avatar_color` only. `role`, `household`, `xp_total`, and `level` are
+read-only here — role and household are changed through the household member
+routes, and XP only moves through approved missions and redemptions.
+
+Password change is **not** part of `PATCH /api/auth/me/` — it needs the
+current password and a dedicated route. Deferred to
+[Future features](#authentication-and-accounts); MVP users reset passwords
+through the Django admin.
+
+## Permissions and scoping
+
+Two roles: **`parent`** and **`child`**. Role lives on the household
+membership, not on the Django `User`.
+
+### Household isolation
+
+Every household-owned model carries a `household` foreign key. Two rules are
+enforced in a shared base `ViewSet`, not per-view:
+
+1. **Queryset filtering.** `get_queryset()` always filters to
+   `self.request.user.membership.household`. A record in another household is
+   invisible, so it returns **404**, never 403 — the API must not leak the
+   existence of other households' data.
+2. **Write binding.** `perform_create()` sets `household` from the request
+   user. A `household` field in the request body is ignored, never trusted.
+
+Object-level checks (`has_object_permission`) back this up so a stray
+`get_object_or_404` on the full table can't bypass it.
+
+### Role matrix
+
+| Capability | Parent | Child |
+| --- | --- | --- |
+| Read household, members, calendar, lists, meals, announcements | ✅ | ✅ |
+| Create / edit / delete calendar events, meals, announcements | ✅ | ❌ (read-only) |
+| Create / edit shopping list items | ✅ | ✅ |
+| Delete a shopping list | ✅ | ❌ |
+| Create / edit / delete missions | ✅ | ❌ |
+| Claim and complete an assigned mission | ✅ | ✅ (own only) |
+| Approve or reject a mission completion | ✅ | ❌ |
+| Create / edit / delete rewards | ✅ | ❌ |
+| Redeem a reward | ✅ | ✅ (own XP only) |
+| Approve, deny, or fulfill a redemption | ✅ | ❌ |
+| Invite or remove household members | ✅ | ❌ |
+| Change another member's role | ✅ | ❌ |
+| Adjust XP manually | ✅ | ❌ |
+| View another member's XP, missions, achievements | ✅ | ✅ (read-only) |
+
+A child **cannot** approve their own work — this is the integrity rule the
+whole XP economy rests on. `POST /api/missions/{id}/approve/` rejects the
+approver if they are the completer, even when that user is a parent.
+
+### Planned DRF permission classes
+
+| Class | Rule |
+| --- | --- |
+| `IsHouseholdMember` | Caller has a membership; queryset is scoped to it |
+| `IsParent` | Caller's membership role is `parent` |
+| `IsParentOrReadOnly` | Safe methods for all members, writes for parents |
+| `IsSelfOrParent` | Caller is the target member, or a parent in the same household |
+
+## Households and members
+
+A user belongs to **exactly one household** in the MVP. Creating a second one
+while already a member returns **409**. The multi-household model is designed
+for but not built — see [Future features](#multi-household-support).
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET, POST | `/api/households/` | List (0 or 1 result) or create a household | any / any |
+| GET, PATCH, DELETE | `/api/households/{id}/` | Retrieve, update, or delete a household | any / parent |
+| GET, POST | `/api/households/{id}/members/` | List members, or invite one | any / parent |
+| GET, PATCH, DELETE | `/api/members/{id}/` | Manage a single member | `IsSelfOrParent` |
+| POST | `/api/households/join/` | Join an existing household with an invite code | any |
+
+The creator of a household is automatically its first `parent`.
+`GET /api/households/` returns a one-element list (or empty) rather than a
+detail object, so the frontend can keep a single list-shaped data hook and
+the route survives the multi-household change later.
+
+The household record also carries the settings the weather and holiday
+endpoints read:
+
+```json
+{
+  "id": 1,
+  "name": "The Lawsons",
+  "invite_code": "FCC-7K2P",
+  "timezone": "America/Denver",
+  "country_code": "US",
+  "latitude": 39.7392,
+  "longitude": -104.9847,
+  "location_label": "Denver, Colorado",
+  "member_count": 4
+}
+```
+
+## Calendar and events
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET, POST | `/api/events/` | List or create events (filter: `?start=`, `?end=`, `?member=`) | any / parent |
+| GET, PATCH, DELETE | `/api/events/{id}/` | Manage a single event | any / parent |
+
+`?start=` and `?end=` are inclusive `YYYY-MM-DD` bounds. Omitting both
+defaults to the current week in the household timezone.
+
+## Missions
+
+Renamed from tasks/chores. "Mission" is the single term across the API, the
+database, and the UI — there are no `/api/tasks/` or `/api/chores/` routes.
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET, POST | `/api/missions/` | List or create missions (filter: `?status=`, `?assignee=`, `?due_before=`) | any / parent |
+| GET, PATCH, DELETE | `/api/missions/{id}/` | Manage a single mission | any / parent |
+| POST | `/api/missions/{id}/complete/` | Assignee marks the mission done | assignee |
+| POST | `/api/missions/{id}/approve/` | Parent approves and awards XP | parent |
+| POST | `/api/missions/{id}/reject/` | Parent sends it back with a note | parent |
+
+### Mission lifecycle
+
+```
+assigned ──POST /complete/──► pending_approval ──POST /approve/──► approved  (XP awarded)
+   ▲                                   │
+   └───────── POST /reject/ ───────────┘        (back to assigned, with a note)
+```
+
+`status` is one of `assigned`, `pending_approval`, `approved`, `rejected`,
+`expired`. Status is **read-only** through `PATCH` — it only moves via the
+three action endpoints, so XP can never be awarded by a direct field write.
+
+**Mission object**
+
+```json
+{
+  "id": 42,
+  "title": "Take out the recycling",
+  "description": "Blue bin to the curb before 7am Thursday.",
+  "assignee": 3,
+  "assignee_name": "Maya",
+  "xp_value": 25,
+  "status": "pending_approval",
+  "due_at": "2026-12-11T07:00:00Z",
+  "completed_at": "2026-12-10T19:42:11Z",
+  "approved_at": null,
+  "approved_by": null,
+  "rejection_note": null,
+  "created_by": 1
+}
+```
+
+**`POST /api/missions/{id}/approve/`** → `200` with the updated mission plus
+the XP that moved:
+
+```json
+{
+  "mission": { "id": 42, "status": "approved", "approved_by": 1, "...": "..." },
+  "xp_awarded": 25,
+  "member_xp_total": 480,
+  "level": 4,
+  "achievements_unlocked": [
+    { "id": 7, "slug": "recycling-champion", "name": "Recycling Champion" }
+  ]
+}
+```
+
+Approving an already-approved mission returns **409**, so a double-tap on a
+slow connection can't award XP twice.
+
+**`POST /api/missions/{id}/reject/`** takes `{ "note": "The bin's still full." }`
+and returns the mission at `assigned` with `rejection_note` set.
+
+## XP and progress
+
+XP is an append-only ledger. A member's balance is derived from it rather
+than stored as a mutable counter, so every point is traceable to a mission,
+a redemption, or a named parent adjustment.
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET | `/api/members/{id}/xp/` | Current balance, lifetime earned, level, progress to next level | any member |
+| GET | `/api/xp-events/` | The XP ledger (filter: `?member=`, `?since=`) | any member |
+| POST | `/api/xp-events/` | Manual adjustment (bonus or penalty) | parent |
+
+**`GET /api/members/3/xp/`**
+
+```json
+{
+  "member": 3,
+  "member_name": "Maya",
+  "xp_balance": 230,
+  "xp_lifetime": 480,
+  "level": 4,
+  "xp_into_level": 80,
+  "xp_for_next_level": 150
+}
+```
+
+`xp_balance` is spendable (lifetime earned minus redeemed). `xp_lifetime`
+only ever grows and is what drives level and achievements — so spending
+XP on a reward never costs a child a level they already earned.
+
+**`POST /api/xp-events/`** (parent only) requires a reason, which keeps
+manual grants auditable:
+
+```json
+{ "member": 3, "delta": 50, "reason": "Helped a neighbor shovel snow" }
+```
+
+## Rewards
+
+Full CRUD, parent-managed. Children can read the catalog and redeem.
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET | `/api/rewards/` | List rewards (filter: `?available=true`, `?affordable=true`) | any member |
+| POST | `/api/rewards/` | Create a reward | parent |
+| GET | `/api/rewards/{id}/` | Retrieve a reward | any member |
+| PUT, PATCH | `/api/rewards/{id}/` | Update a reward | parent |
+| DELETE | `/api/rewards/{id}/` | Delete a reward | parent |
+| POST | `/api/rewards/{id}/redeem/` | Spend XP on this reward | any member (own XP) |
+
+**Reward object**
+
+```json
+{
+  "id": 5,
+  "name": "Friday movie pick",
+  "description": "You choose what the family watches.",
+  "xp_cost": 150,
+  "icon": "popcorn",
+  "stock": null,
+  "is_active": true,
+  "requires_approval": true,
+  "affordable_for_me": true
+}
+```
+
+`stock: null` means unlimited. `affordable_for_me` is computed per-caller so
+the UI can grey out what a child can't afford without a second request.
+
+Deleting a reward that has past redemptions **soft-deletes** it
+(`is_active: false`) rather than cascading, so redemption history and the XP
+ledger stay intact.
+
+## Reward redemptions
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET | `/api/redemptions/` | List redemptions (filter: `?member=`, `?status=`) | any member |
+| GET | `/api/redemptions/{id}/` | Retrieve a redemption | `IsSelfOrParent` |
+| POST | `/api/redemptions/{id}/approve/` | Parent approves the redemption | parent |
+| POST | `/api/redemptions/{id}/deny/` | Parent denies it and refunds the XP | parent |
+| POST | `/api/redemptions/{id}/fulfill/` | Mark it as delivered | parent |
+
+Redemptions are created through `POST /api/rewards/{id}/redeem/`, never by
+`POST /api/redemptions/`, so the XP debit and the record are written in one
+atomic transaction.
+
+### Redemption lifecycle
+
+```
+POST /rewards/{id}/redeem/  ──►  pending  ──approve──►  approved  ──fulfill──►  fulfilled
+      (XP debited here)              │
+                                     └──deny──►  denied   (XP refunded)
+```
+
+If the reward has `requires_approval: false`, redeeming lands straight in
+`approved`. XP is debited at redemption time either way, and refunded in full
+on `deny`, so a child can't spend the same points twice while a request sits
+pending.
+
+`POST /api/rewards/{id}/redeem/` returns **400** with
+`code: "insufficient_xp"` if the balance is short, and **409** if the reward
+is out of stock or inactive.
+
+## Achievements
+
+Badges unlocked by milestones — mission counts, streaks, lifetime XP, levels.
+Evaluated server-side on every mission approval; the MVP ships a fixed
+catalog defined in code, so there are no write routes yet.
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET | `/api/achievements/` | The full badge catalog (filter: `?member=` for earned state) | any member |
+| GET | `/api/achievements/{id}/` | A single badge and its criteria | any member |
+| GET | `/api/members/{id}/achievements/` | Badges a member has earned | any member |
+
+**Achievement object**
+
+```json
+{
+  "id": 7,
+  "slug": "recycling-champion",
+  "name": "Recycling Champion",
+  "description": "Complete 10 recycling missions.",
+  "icon": "recycle",
+  "tier": "silver",
+  "criteria": { "type": "mission_count", "tag": "recycling", "threshold": 10 },
+  "earned": true,
+  "earned_at": "2026-12-10T19:42:11Z",
+  "progress": { "current": 10, "target": 10 }
+}
+```
+
+`progress` is included for unearned badges too, which is what makes the
+"3 more to go" UI possible without client-side math.
+
+Newly unlocked badges are also returned inline on the mission approval
+response, so the UI can fire a celebration without polling for it.
+
+## Shopping and lists
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET, POST | `/api/lists/` | List or create lists | any / parent |
+| GET, PATCH, DELETE | `/api/lists/{id}/` | Manage a single list | any / parent |
+| GET, POST | `/api/lists/{id}/items/` | List or add items | any member |
+| PATCH, DELETE | `/api/list-items/{id}/` | Update or remove an item | any member |
+
+Children can add and check off items but cannot delete a whole list.
+
+> **Note:** this section was "shopping, groceries, to-do" before the rename.
+> Personal to-dos are now [missions](#missions); lists are for things you
+> buy, not things you do.
+
+## Meal planning
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET, POST | `/api/meals/` | List or create planned meals (filter: `?week=`) | any / parent |
+| GET, PATCH, DELETE | `/api/meals/{id}/` | Manage a single meal | any / parent |
+
+## Notes and announcements
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET, POST | `/api/notes/` | List or create household notes | any / parent |
+| GET, PATCH, DELETE | `/api/notes/{id}/` | Manage a single note | any / parent |
+
+## Weather
+
+Backed by [Open-Meteo](https://open-meteo.com/en/docs) — free, no API key, no
+attribution requirement for non-commercial use. The browser never calls
+Open-Meteo directly; the Django layer proxies it so responses can be cached,
+normalized, and kept consistent across every family member's screen.
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET | `/api/weather/current/` | Current conditions for the household location | any member |
+| GET | `/api/weather/forecast/` | Multi-day forecast (`?days=` 1–16, default 7) | any member |
+| GET | `/api/weather/locations/?q=` | Search for a location when setting up the household | parent |
+
+Location comes from the household's `latitude`, `longitude`, and `timezone`.
+Both weather routes accept `?latitude=` and `?longitude=` to override, which
+is what the setup screen uses to preview before saving.
+
+**Upstream call**
+
+```
+GET https://api.open-meteo.com/v1/forecast
+      ?latitude=39.7392&longitude=-104.9847
+      &current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m
+      &daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset
+      &forecast_days=7
+      &temperature_unit=fahrenheit
+      &timezone=America/Denver
+```
+
+**`GET /api/weather/current/`** — we flatten Open-Meteo's parallel-array
+format and resolve the WMO `weather_code` to text and an icon server-side, so
+the frontend never ships a code lookup table:
+
+```json
+{
+  "location": { "label": "Denver, Colorado", "timezone": "America/Denver" },
+  "observed_at": "2026-12-08T09:30:00-07:00",
+  "temperature": 24.1,
+  "apparent_temperature": 18.0,
+  "unit": "F",
+  "is_day": true,
+  "weather_code": 0,
+  "condition": "Clear sky",
+  "icon": "sun",
+  "cached": true,
+  "fetched_at": "2026-12-08T16:28:04Z"
+}
+```
+
+**`GET /api/weather/forecast/?days=7`**
+
+```json
+{
+  "location": { "label": "Denver, Colorado", "timezone": "America/Denver" },
+  "days": [
+    {
+      "date": "2026-12-08",
+      "high": 36.1,
+      "low": 15.7,
+      "weather_code": 0,
+      "condition": "Clear sky",
+      "icon": "sun",
+      "precipitation_probability": 0,
+      "sunrise": "2026-12-08T07:11:00-07:00",
+      "sunset": "2026-12-08T16:36:00-07:00"
+    }
+  ],
+  "unit": "F",
+  "cached": false,
+  "fetched_at": "2026-12-08T16:28:04Z"
+}
+```
+
+**`GET /api/weather/locations/?q=Denver`** proxies
+`https://geocoding-api.open-meteo.com/v1/search?name=Denver&count=5` and
+returns trimmed results (`name`, `admin1`, `country_code`, `latitude`,
+`longitude`, `timezone`) for the household setup picker.
+
+## Holidays
+
+Backed by [Nager.Date](https://date.nager.at/API) — free, no API key.
+
+> ⚠️ **Use API v4, not v3.** Nager.Date v3 is announced end-of-life on
+> **2027-01-31**. v3's shape is `/api/v3/PublicHolidays/{year}/{countryCode}`;
+> v4's is `/api/v4/Holidays/{countryCode}/{year}` — note the **reversed path
+> order** and the renamed response fields (`nationalHoliday` replaces
+> `global`, `subdivisionCodes` replaces `counties`, `holidayTypes` replaces
+> `types`, and `localName` is gone). Building against v3 would mean a
+> rewrite within weeks of submission.
+
+| Method | Path | Purpose | Role |
+| --- | --- | --- | --- |
+| GET | `/api/holidays/` | Holidays for a year (`?year=`, `?country=`) | any member |
+| GET | `/api/holidays/upcoming/` | The next N holidays (`?limit=`, default 5) | any member |
+
+`?country=` defaults to the household's `country_code`; `?year=` defaults to
+the current year in the household timezone.
+
+**Upstream call**
+
+```
+GET https://date.nager.at/api/v4/Holidays/US/2026
+```
+
+**`GET /api/holidays/upcoming/?limit=3`** — we filter to public holidays,
+drop observances the family doesn't get a day off for, and resolve
+`days_until` server-side against the household timezone:
+
+```json
+{
+  "country_code": "US",
+  "holidays": [
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "national": true,
+      "types": ["Public", "Bank"],
+      "days_until": 17
+    },
+    {
+      "date": "2027-01-01",
+      "name": "New Year's Day",
+      "national": true,
+      "types": ["Public", "Bank"],
+      "days_until": 24
+    }
+  ],
+  "cached": true,
+  "fetched_at": "2026-12-08T03:00:00Z"
+}
+```
+
+Because v4's `Holidays/{country}/{year}` is year-scoped, `upcoming/` near
+year-end fetches both the current and next year and merges them — the example
+above crosses from 2026 into 2027.
+
+## Caching external API responses
+
+Redis sits in front of both providers. Neither Open-Meteo nor Nager.Date
+requires a key, but both rate-limit by IP — and a wall-mounted family
+dashboard polling every minute from four devices would hit those limits
+fast. Caching is what makes polling viable.
+
+| Cache key | TTL | Why |
+| --- | --- | --- |
+| `weather:current:{lat}:{lon}` | 10 min | Open-Meteo updates every 15 min; refreshing faster buys nothing |
+| `weather:forecast:{lat}:{lon}:{days}` | 60 min | Daily highs/lows barely move within an hour |
+| `weather:geocode:{query}` | 7 days | Place coordinates are effectively static |
+| `holidays:{country}:{year}` | 24 h | A fixed annual list; a day-long TTL is generous |
+
+Coordinates are rounded to 2 decimals (~1 km) in the key so that
+near-identical locations share a cache entry.
+
+### Rules
+
+- **Cache on read, keyed by upstream request, not by user.** Four family
+  members looking at the dashboard produce one upstream call, not four.
+- **Serve stale on failure.** If the provider errors or times out, return the
+  last good value with `"cached": true` and a `stale: true` flag rather than
+  failing the dashboard. Only return **503** when nothing is cached at all.
+- **Short timeouts.** 5s connect/read to the provider. A slow third party must
+  never hold a Django worker hostage.
+- **Never cache household data in Redis for the MVP.** Only external provider
+  responses. Keeps the invalidation story trivial: nothing we own goes in.
+- **Cache misses are invisible to the client.** Both response shapes carry
+  `cached` and `fetched_at` so the UI can show "updated 4 minutes ago", but
+  the contract is identical either way.
+
+Planned: `django-redis` as the `CACHES` backend, with `REDIS_URL` added to
+`.env.example` and a `redis` service in `docker-compose.yml`. A degraded
+Redis must not take the API down — if Redis is unreachable, fall through to a
+live upstream call rather than erroring.
+
+## Real-time updates (polling)
+
+No WebSockets in the MVP. No Django Channels, no ASGI server, no Redis
+pub/sub layer — plain WSGI, which is also simpler to deploy on EC2. The
+frontend polls.
+
+| View | Interval | Notes |
+| --- | --- | --- |
+| Mission board | 30 s | The liveliest surface — approvals land here |
+| Dashboard (XP, announcements) | 60 s | |
+| Calendar, meals, lists | 120 s | |
+| Weather | 10 min | Matches the cache TTL; polling faster only re-serves cache |
+| Holidays | on mount | Effectively static |
+
+Polling discipline:
+
+- **Pause when the tab is hidden** (`document.visibilityState`) and refetch
+  immediately on focus. A background tab should cost nothing.
+- **Support `ETag` / `If-None-Match`** on list endpoints so an unchanged
+  mission board is a **304** with no body.
+- **Back off on failure** — double the interval on each consecutive error, up
+  to 5 minutes, and reset on success.
+- **Refetch after every mutation** rather than waiting for the next tick, so
+  the actor sees their own change instantly and the delay only ever applies
+  to other people's changes.
+
+The jump to WebSockets is in [Future features](#websockets-and-push); the
+polling intervals above are deliberately chosen so the product feels live
+enough without it.
+
+## MVP build order
+
+1. Auth, households, members, role permissions, household scoping
+2. Missions + completion/approval + XP ledger
+3. Rewards + redemptions
+4. Achievements
+5. Calendar, lists, meals, announcements
+6. Weather + holidays + Redis caching
+7. Polling and ETags
+
+Steps 1–3 are the differentiator and the demo. Step 5 is familiar CRUD and
+can be parallelized. Step 6 is self-contained and safe to cut under time
+pressure — every other feature works without it.
+
+---
+
+# Part 2 — Future features
+
+Nothing here is required to ship. Listed roughly in the order we'd pick it up.
+
+## Recurring missions
+
+The biggest known gap. Real chores repeat, and the MVP makes a parent
+re-create "take out the trash" weekly.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, POST | `/api/mission-templates/` | Recurring mission definitions |
+| GET, PATCH, DELETE | `/api/mission-templates/{id}/` | Manage a template |
+| POST | `/api/mission-templates/{id}/skip/` | Skip the next occurrence |
+
+Templates spawn concrete missions on a schedule (`daily`, `weekly`,
+`school_days`, custom). Needs Celery Beat or a management command on cron.
+
+## Streaks and leaderboards
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/members/{id}/streak/` | Current and longest completion streak |
+| GET | `/api/leaderboard/` | Household ranking (`?period=week\|month\|all`) |
+
+Deferred because streaks need a daily job to break them, and a leaderboard
+across siblings of different ages is a design problem before it's a code one.
+
+## Mission marketplace
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/missions/open/` | Unassigned missions any child can claim |
+| POST | `/api/missions/{id}/claim/` | Claim an open mission |
+| POST | `/api/missions/{id}/release/` | Give it back |
+
+## Custom achievements
+
+CRUD on `/api/achievements/` for parent-defined badges, plus a rules engine
+for criteria. The MVP's code-defined catalog is the stepping stone.
+
+## Multi-household support
+
+Drop the one-household limit: blended families, grandparents, shared custody.
+Requires `?household=` on every list route, an active-household switcher on
+`/api/auth/me/`, and per-household roles (parent in one, guest in another).
+The schema already carries a `household` FK on every model, so this is a
+permissions and routing change, not a migration of user data.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/auth/me/active-household/` | Switch the active household |
+| DELETE | `/api/members/{id}/leave/` | Leave a household |
+
+## Authentication and accounts
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/auth/password/change/` | Change password with the current one |
+| POST | `/api/auth/password/reset/` | Request a reset email |
+| POST | `/api/auth/password/reset/confirm/` | Complete the reset |
+| POST | `/api/auth/kid-login/` | PIN or avatar login for young children |
+
+Kid-friendly login matters for the wall tablet — a 7-year-old shouldn't type
+a password. A short household-scoped PIN exchanged for a normal DRF token
+keeps the auth model unchanged.
+
+If sessions ever need to expire or run across native apps, that is the point
+to revisit JWT. `TokenAuthentication` is the right call for the MVP; it is not
+necessarily right forever.
+
+## Calendar enhancements
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, POST | `/api/events/{id}/recurrence/` | RFC 5545 `RRULE` support |
+| GET | `/api/calendar/feed/` | Unified feed: events + holidays + mission due dates |
+| GET | `/api/calendar/export.ics/` | iCalendar export |
+| POST | `/api/calendar/import/` | Import from Google Calendar / `.ics` |
+
+The unified feed is where holidays stop being a separate widget and become
+calendar entries.
+
+## Holiday enhancements
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/holidays/long-weekends/` | Nager.Date long-weekend data for trip planning |
+| GET | `/api/holidays/countries/` | Supported-country picker for non-US households |
+
+Also: subdivision filtering (`US-CO`) so Colorado households don't see
+holidays observed only in Connecticut.
+
+## Notifications
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/notifications/` | In-app notification feed |
+| POST | `/api/notifications/{id}/read/` | Mark read |
+| GET, PATCH | `/api/notifications/preferences/` | Per-member delivery settings |
+| POST | `/api/devices/` | Register a device for push |
+
+## WebSockets and push
+
+Replace polling with Django Channels over Redis: live mission approvals, XP
+animations the whole family sees at once, a dashboard that never goes stale.
+
+| Channel | Events |
+| --- | --- |
+| `household.{id}.missions` | created, completed, approved, rejected |
+| `household.{id}.xp` | awarded, redeemed, level up |
+| `household.{id}.announcements` | created |
+
+Polling stays as the fallback for clients that can't hold a socket, which is
+why the MVP's `ETag` support is worth building now rather than throwing away.
+
+## Media and personalization
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/members/{id}/avatar/` | Upload an avatar image |
+| POST | `/api/missions/{id}/proof/` | Photo proof of a completed mission |
+| POST | `/api/rewards/{id}/image/` | Reward artwork |
+
+Needs S3 and a media pipeline; photo proof of chores is the most-requested
+feature in comparable apps and a strong Phase 2 lead.
+
+## Analytics
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/reports/missions/` | Completion rates by member and period |
+| GET | `/api/reports/xp/` | XP earned vs. redeemed over time |
+| GET | `/api/reports/household/` | Dashboard summary |
+
+---
+
+## Resolved decisions
+
+| Question | Decision |
+| --- | --- |
+| Token strategy | DRF `TokenAuthentication` with `Authorization: Token <token>`. No JWT, no refresh endpoint. |
+| Multi-household membership | One household per user in the MVP; 409 on a second. Schema is multi-household-ready. |
+| Real-time push | Polling with `ETag`/304 for the MVP. WebSockets deferred to Phase 2. |
+| Event recurrence (`RRULE`) | Not in the MVP. Recurring *missions* come first — they matter more to this product than recurring events. |
+| Terminology | "Mission" everywhere. No `tasks` or `chores` routes. |
+| XP storage | Append-only ledger; balance derived. No mutable counter. |
+
+## Open questions
+
+- **Level curve.** Flat (100 XP/level), linear (`100 × level`), or
+  escalating? Affects whether a 6-year-old ever catches a 12-year-old.
+- **Who sets `xp_value`?** Parent-chosen per mission, or suggested defaults
+  by category so pricing stays consistent between siblings?
+- **Can a child see a sibling's XP balance?** The matrix currently says yes.
+  Worth checking — it may create friction we don't want to design in.
+- **Mission deletion after approval.** Blocked, or allowed with the XP event
+  retained? Leaning blocked, to keep the ledger honest.
+- **Expiry.** Do overdue missions auto-expire, and does expiring cost XP?
+  Needs a scheduled job either way.
+- **Timezone source of truth.** Household-level only, or per-member override
+  for split-custody families?
+- **Rate limiting.** Do we need DRF throttling in the MVP, or is Redis
+  caching enough to protect the upstream providers?
