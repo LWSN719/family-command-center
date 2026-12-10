@@ -205,6 +205,31 @@ class MemberViewSet(viewsets.ModelViewSet):
 
         return Response(member_xp_summary(self.get_object()))
 
+    @action(detail=True, methods=["get"], url_path="achievements")
+    def achievements(self, request, pk=None):
+        """GET /api/members/{id}/achievements/ -- badges this member earned."""
+        from achievement_app.models import MemberAchievement
+        from achievement_app.serializers import AchievementSerializer
+        from xp_app.services import computed_totals
+
+        member = self.get_object()
+        earned = MemberAchievement.objects.filter(member=member).select_related(
+            "achievement"
+        )
+        earned_map = {e.achievement_id: e.earned_at for e in earned}
+        lifetime, _ = computed_totals(member)
+        serializer = AchievementSerializer(
+            [e.achievement for e in earned],
+            many=True,
+            context={
+                "request": request,
+                "earned_map": earned_map,
+                "progress_member": member,
+                "lifetime": lifetime,
+            },
+        )
+        return Response(serializer.data)
+
     def perform_update(self, serializer):
         # Only a parent may change someone's role, and nobody may change
         # their own -- a child must not be able to promote themselves.

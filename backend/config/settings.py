@@ -44,14 +44,20 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'rest_framework.authtoken',
+    'corsheaders',
     'user_app',
     'household_app',
     'mission_app',
     'xp_app',
+    'reward_app',
+    'achievement_app',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Must sit above CommonMiddleware so preflight responses carry the
+    # CORS headers.
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -154,14 +160,16 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
 }
 
-# Frontend origins allowed to call the API. django-cors-headers is NOT yet
-# installed, so these are read but not enforced -- see README.
+# Frontend origins allowed to call the API, enforced by corsheaders.
 CORS_ALLOWED_ORIGINS = [
-    o for o in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if o
+    o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()
 ]
 CSRF_TRUSTED_ORIGINS = [
-    o for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o
+    o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()
 ]
+# Token auth is sent in the Authorization header, not a cookie, so the
+# browser never needs to send credentials cross-origin.
+CORS_ALLOW_CREDENTIALS = False
 
 CACHES = {
     "default": {

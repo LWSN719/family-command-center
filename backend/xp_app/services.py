@@ -17,12 +17,22 @@ from .models import XPEvent
 def computed_totals(member):
     """Derive (lifetime, balance) from the ledger itself.
 
-    lifetime counts only awards, so a penalty or a redemption reduces what a
-    member can spend without ever reducing the level they reached.
+    balance is every delta summed: what the member can still spend.
+
+    lifetime counts awards only -- positive deltas that are not refunds. A
+    penalty or a redemption therefore reduces what a member can spend
+    without ever reducing the level they reached.
+
+    Refunds are excluded deliberately. A refund restores spending power that
+    was already counted toward lifetime when it was first earned; counting it
+    again would let a redeem-then-deny loop mint lifetime XP out of nothing
+    and farm levels and badges.
     """
     rows = XPEvent.objects.filter(member=member).aggregate(
         balance=Coalesce(Sum("delta"), 0),
-        lifetime=Coalesce(Sum("delta", filter=Q(delta__gt=0)), 0),
+        lifetime=Coalesce(
+            Sum("delta", filter=Q(delta__gt=0) & ~Q(source=XPEvent.REFUND)), 0
+        ),
     )
     return rows["lifetime"], rows["balance"]
 

@@ -3,9 +3,9 @@
 A full-stack web application for coordinating a household in one place.
 
 > **Status:** backend in progress. Django + DRF are initialized and the
-> **auth, household/member, mission and XP ledger APIs are implemented and
-> tested** (112 tests). Calendar, rewards, redemptions, achievements, lists,
-> meals, notes, weather and holidays are specified in
+> **auth, household/member, mission, XP ledger, reward, redemption and
+> achievement APIs are implemented and tested** (217 tests). Calendar,
+> lists, meals, notes, weather and holidays are specified in
 > [docs/api-endpoints.md](docs/api-endpoints.md) but not built. The frontend
 > is not initialized yet.
 
@@ -30,8 +30,10 @@ family-command-center/
 │   │   └── settings_test.py # Fast settings for the test suite
 │   ├── user_app/            # Custom User, auth endpoints, XP leveling
 │   ├── household_app/       # Household, members, permissions, scoping base
-│   ├── mission_app/         # Missions and their complete/approve/reject flow
+│   ├── mission_app/         # Missions, their lifecycle, and the expiry sweep
 │   ├── xp_app/              # Append-only XP ledger and derived totals
+│   ├── reward_app/          # Reward catalog, redemptions, refunds
+│   ├── achievement_app/     # Badge catalog and the evaluation engine
 │   └── manage.py
 ├── frontend/                # React + Vite app (not yet initialized)
 ├── docs/
@@ -82,26 +84,34 @@ cd backend
 ```
 
 `config.settings_test` swaps in a fast password hasher and an in-memory
-cache, which takes the suite from ~57s to under a second. It needs the
-PostgreSQL container running, and the database user needs `CREATEDB`.
+cache. It needs the PostgreSQL container running, and the database user needs
+`CREATEDB`.
+
+The suite includes threaded concurrency tests
+(`reward_app/test_concurrency.py`) that run against real PostgreSQL rather
+than a wrapped transaction, because `SELECT FOR UPDATE` only does anything
+across genuinely concurrent transactions. They were validated by removing the
+locks and confirming they fail.
+
+## Scheduled jobs
+
+Missions past their `due_at` are swept into the `expired` state by a
+management command. Run it on a schedule on the API host:
+
+```bash
+*/15 * * * * cd /srv/fcc/backend && .venv/bin/python manage.py expire_missions
+```
+
+`--dry-run` reports what would change without writing anything.
 
 ## Known gaps
 
-- **CORS is not enforced.** `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS`
-  are read from `.env` into settings, but `django-cors-headers` is not
-  installed, so nothing acts on them. The browser frontend will be blocked
-  until this is done:
-  ```bash
-  .venv/bin/pip install django-cors-headers
-  ```
-  then add `corsheaders` to `INSTALLED_APPS` and
-  `corsheaders.middleware.CorsMiddleware` at the top of `MIDDLEWARE`.
 - Password change/reset goes through the Django admin for now.
-- The `expired` mission status exists on the model but nothing sets it; it
-  needs a scheduled sweep over `due_at`.
-- The achievements engine is not built. Mission approval already returns
-  `achievements_unlocked: []` so the client contract won't change when it
-  lands.
+- No calendar, lists, meals, notes, weather or holidays yet; all are
+  specified in [docs/api-endpoints.md](docs/api-endpoints.md).
+- Monetary allowance and Amazon purchasing are deliberately out of scope.
+- `expire_missions` needs to actually be scheduled on the deployment host;
+  the command exists but nothing invokes it automatically.
 
 ## Prerequisites
 

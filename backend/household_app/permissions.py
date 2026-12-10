@@ -30,8 +30,20 @@ class IsHouseholdMember(permissions.BasePermission):
         )
 
     def has_object_permission(self, request, view, obj):
-        target = getattr(obj, "household_id", getattr(obj, "id", None))
-        return target == household_of(request.user)
+        from .models import Household
+
+        if isinstance(obj, Household):
+            return obj.pk == household_of(request.user)
+
+        household_id = getattr(obj, "household_id", None)
+        if household_id is not None:
+            return household_id == household_of(request.user)
+
+        # Not household-owned -- the achievement catalog is shared by every
+        # household by design. Membership alone is enough. Scoped models all
+        # carry household_id and are caught above, and queryset filtering is
+        # the primary defence for them in any case.
+        return True
 
 
 class IsParent(permissions.BasePermission):

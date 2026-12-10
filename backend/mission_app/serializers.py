@@ -15,6 +15,7 @@ class MissionSerializer(serializers.ModelSerializer):
             "description",
             "assignee",
             "assignee_name",
+            "tag",
             "xp_value",
             "status",
             "due_at",

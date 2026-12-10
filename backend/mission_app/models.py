@@ -50,6 +50,9 @@ class Mission(models.Model):
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default=ASSIGNED, db_index=True
     )
+    # Free-form category, e.g. "recycling" or "kitchen". Achievement criteria
+    # can narrow a mission count to a single tag.
+    tag = models.CharField(max_length=40, blank=True, db_index=True)
     due_at = models.DateTimeField(null=True, blank=True)
 
     completed_at = models.DateTimeField(null=True, blank=True)

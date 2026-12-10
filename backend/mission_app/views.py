@@ -4,6 +4,7 @@ from rest_framework import status as s
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from achievement_app.engine import evaluate_member
 from household_app.mixins import HouseholdScopedViewSet
 from household_app.permissions import IsHouseholdMember, is_parent
 from xp_app.models import XPEvent
@@ -192,6 +193,10 @@ class MissionViewSet(HouseholdScopedViewSet):
                     created_by=request.user,
                 )
 
+            # Badges are evaluated here, inside the same transaction, so a
+            # newly unlocked one can be returned inline and the UI can fire a
+            # celebration without polling.
+            unlocked = evaluate_member(member)
             summary = member_xp_summary(member)
 
         return Response(
@@ -201,9 +206,9 @@ class MissionViewSet(HouseholdScopedViewSet):
                 "member_xp_total": summary["xp_lifetime"],
                 "member_xp_balance": summary["xp_balance"],
                 "level": summary["level"],
-                # The achievements engine is not built yet; the key is here
-                # so the client contract does not change when it lands.
-                "achievements_unlocked": [],
+                "achievements_unlocked": [
+                    {"id": a.id, "slug": a.slug, "name": a.name} for a in unlocked
+                ],
             }
         )
 

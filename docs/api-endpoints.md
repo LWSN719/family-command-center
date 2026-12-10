@@ -2,10 +2,9 @@
 
 Planning document for the Family Command Center REST API.
 
-> **Status:** authentication, households/members, missions and the XP
-> ledger are **implemented and tested**; calendar, rewards, redemptions,
-> achievements, lists, meals, notes, weather and holidays are still a
-> proposal. Shipped sections are marked ✅ and describe
+> **Status:** authentication, households/members, missions, the XP ledger,
+> rewards, redemptions and achievements are **implemented and tested**;
+> calendar, lists, meals, notes, weather and holidays are still a proposal. Shipped sections are marked ✅ and describe
 > what the code actually does. This file records the shape of the API so the
 > frontend and backend can be built against the same contract.
 
@@ -427,7 +426,7 @@ XP cost a member their balance but never their level.
 > truth; a test asserts the caches match a re-derivation after every write.
 > `xp_total` holds lifetime, which is what drives `level`.
 
-## Rewards
+## Rewards ✅
 
 Full CRUD, parent-managed. Children can read the catalog and redeem.
 
@@ -461,9 +460,13 @@ the UI can grey out what a child can't afford without a second request.
 
 Deleting a reward that has past redemptions **soft-deletes** it
 (`is_active: false`) rather than cascading, so redemption history and the XP
-ledger stay intact.
+ledger stay intact. That `DELETE` returns **200** with the updated reward;
+deleting one with no history is a true delete and returns **204**.
 
-## Reward redemptions
+The object also carries `is_available` (active *and* in stock), so the UI
+doesn't have to combine the two flags itself.
+
+## Reward redemptions ✅
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
@@ -492,13 +495,70 @@ pending.
 
 `POST /api/rewards/{id}/redeem/` returns **400** with
 `code: "insufficient_xp"` if the balance is short, and **409** if the reward
-is out of stock or inactive.
+is out of stock (`out_of_stock`) or inactive (`reward_inactive`). On success
+it returns **201** with the redemption and the member's updated totals:
 
-## Achievements
+```json
+{
+  "redemption": { "id": 1, "status": "pending", "xp_spent": 150, "...": "..." },
+  "xp_spent": 150,
+  "member_xp_balance": 50,
+  "member_xp_total": 200,
+  "level": 2
+}
+```
+
+**Atomicity.** Redeeming locks the reward row *and* the member row with
+`SELECT FOR UPDATE` inside one transaction, so two concurrent redemptions
+cannot both read the same balance and both succeed. This is covered by
+threaded tests against real PostgreSQL
+(`reward_app/test_concurrency.py`) which were confirmed to fail when the
+locks are removed — without them, two threads each spend 100 XP from a 150
+balance, and three threads all claim the last unit of stock.
+
+**Denying refunds in full and restocks.** `deny` returns the refunded amount
+and the member's updated totals, and puts the unit back on the shelf. A
+fulfilled redemption cannot be refunded (**409**, `already_fulfilled`), and a
+second `deny` is a **409** that refunds nothing.
+
+> Shipped change, and an economy fix worth recording: **refunds do not count
+> toward lifetime XP.** `xp_lifetime` sums positive deltas *excluding*
+> `source: "refund"`. Counting them would let a redeem-then-deny loop mint
+> lifetime XP from nothing and farm levels and badges indefinitely; a test
+> runs that loop six times and asserts lifetime, level and balance are all
+> unchanged.
+
+> Shipped change: a **child sees only their own redemptions** in
+> `GET /api/redemptions/`, while a parent sees the whole household. That is
+> the list-level reading of the `IsSelfOrParent` rule the detail route
+> already specified.
+
+## Achievements ✅
 
 Badges unlocked by milestones — mission counts, streaks, lifetime XP, levels.
 Evaluated server-side on every mission approval; the MVP ships a fixed
 catalog defined in code, so there are no write routes yet.
+
+The catalog lives in `achievement_app/catalog.py` and is seeded into the
+database by a re-runnable data migration keyed on `slug`, so each badge has a
+stable id for `/api/achievements/{id}/` while the criteria stay reviewable in
+version control. Editing the catalog and re-running the migration updates the
+definitions without disturbing who has earned what.
+
+Criteria types the engine understands:
+
+| `type` | Measures | Extra keys |
+| --- | --- | --- |
+| `mission_count` | Approved missions assigned to the member | `tag` narrows it to one category |
+| `lifetime_xp` | Lifetime XP earned | — |
+| `level` | Level reached | — |
+| `streak` | Longest run of consecutive days with an approved mission | — |
+
+`mission_count` with a `tag` needed a **`tag` field on missions**, which was
+added for this. It is a free-form category (`"recycling"`, `"kitchen"`),
+writable by a parent on create or update, and matched case-insensitively.
+
+Because badges key off **lifetime** XP, spending never revokes one.
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
@@ -527,7 +587,13 @@ catalog defined in code, so there are no write routes yet.
 "3 more to go" UI possible without client-side math.
 
 Newly unlocked badges are also returned inline on the mission approval
-response, so the UI can fire a celebration without polling for it.
+response, so the UI can fire a celebration without polling for it. They are
+returned in the compact `{id, slug, name}` form, and only on the call that
+actually unlocked them — a later approval does not repeat them.
+
+`?member=` accepts an id or the literal `me`, and only reaches members of the
+caller's household; an id outside it yields `earned: false` and
+`progress: null` rather than leaking anything.
 
 ## Shopping and lists
 

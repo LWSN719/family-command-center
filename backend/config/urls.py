@@ -9,4 +9,6 @@ urlpatterns = [
     path("api/", include("household_app.urls")),
     path("api/", include("mission_app.urls")),
     path("api/", include("xp_app.urls")),
+    path("api/", include("reward_app.urls")),
+    path("api/", include("achievement_app.urls")),
 ]

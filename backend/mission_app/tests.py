@@ -237,8 +237,13 @@ class MissionLifecycleTests(MissionTestBase):
         self.assertEqual(response.data["xp_awarded"], 25)
         self.assertEqual(response.data["member_xp_total"], 25)
         self.assertEqual(response.data["level"], 1)
-        self.assertEqual(response.data["achievements_unlocked"], [])
         self.assertEqual(response.data["mission"]["status"], Mission.APPROVED)
+        # The achievements engine runs on approval; a first mission unlocks
+        # First Steps. See achievement_app.tests for the engine itself.
+        self.assertEqual(
+            [a["slug"] for a in response.data["achievements_unlocked"]],
+            ["first-steps"],
+        )
 
         event = XPEvent.objects.get()
         self.assertEqual(event.delta, 25)
@@ -386,3 +391,130 @@ class MissionLifecycleTests(MissionTestBase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["xp_awarded"], 0)
         self.assertEqual(XPEvent.objects.count(), 0)
+
+
+class MissionExpirationTests(MissionTestBase):
+    def past(self, days=1):
+        return timezone.now() - timezone.timedelta(days=days)
+
+    def future(self, days=1):
+        return timezone.now() + timezone.timedelta(days=days)
+
+    def test_overdue_assigned_mission_expires(self):
+        from .services import expire_overdue_missions
+
+        mission = self.make_mission(due_at=self.past())
+        self.assertEqual(expire_overdue_missions(), 1)
+        mission.refresh_from_db()
+        self.assertEqual(mission.status, Mission.EXPIRED)
+
+    def test_overdue_rejected_mission_expires(self):
+        from .services import expire_overdue_missions
+
+        mission = self.make_mission(due_at=self.past(), status=Mission.REJECTED)
+        expire_overdue_missions()
+        mission.refresh_from_db()
+        self.assertEqual(mission.status, Mission.EXPIRED)
+
+    def test_future_mission_is_left_alone(self):
+        from .services import expire_overdue_missions
+
+        mission = self.make_mission(due_at=self.future())
+        self.assertEqual(expire_overdue_missions(), 0)
+        mission.refresh_from_db()
+        self.assertEqual(mission.status, Mission.ASSIGNED)
+
+    def test_mission_without_a_due_date_never_expires(self):
+        from .services import expire_overdue_missions
+
+        mission = self.make_mission(due_at=None)
+        expire_overdue_missions()
+        mission.refresh_from_db()
+        self.assertEqual(mission.status, Mission.ASSIGNED)
+
+    def test_work_already_done_is_not_expired(self):
+        """Completed, approved and rejected-but-settled work is left alone."""
+        from .services import expire_overdue_missions
+
+        pending = self.make_mission(
+            due_at=self.past(), status=Mission.PENDING_APPROVAL
+        )
+        approved = self.make_mission(due_at=self.past(), status=Mission.APPROVED)
+        expire_overdue_missions()
+        pending.refresh_from_db()
+        approved.refresh_from_db()
+        self.assertEqual(pending.status, Mission.PENDING_APPROVAL)
+        self.assertEqual(approved.status, Mission.APPROVED)
+
+    def test_sweep_can_be_scoped_to_one_household(self):
+        from .services import expire_overdue_missions
+
+        ours = self.make_mission(due_at=self.past())
+        theirs = Mission.objects.create(
+            household=self.other, title="Theirs", due_at=self.past()
+        )
+        self.assertEqual(expire_overdue_missions(household=self.household), 1)
+        ours.refresh_from_db()
+        theirs.refresh_from_db()
+        self.assertEqual(ours.status, Mission.EXPIRED)
+        self.assertEqual(theirs.status, Mission.ASSIGNED)
+
+    def test_expired_mission_cannot_be_completed(self):
+        mission = self.make_mission(status=Mission.EXPIRED)
+        self.client.force_authenticate(self.child)
+        response = self.client.post(self.complete_url(mission))
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data["code"], "mission_expired")
+
+    def test_expired_mission_awards_no_xp(self):
+        from xp_app.models import XPEvent
+
+        mission = self.make_mission(status=Mission.EXPIRED)
+        self.client.force_authenticate(self.parent)
+        response = self.client.post(self.approve_url(mission))
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(XPEvent.objects.count(), 0)
+
+    def test_management_command_runs_and_reports(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        self.make_mission(due_at=self.past())
+        out = StringIO()
+        call_command("expire_missions", stdout=out)
+        self.assertIn("Expired 1 mission", out.getvalue())
+
+    def test_management_command_dry_run_changes_nothing(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        mission = self.make_mission(due_at=self.past())
+        out = StringIO()
+        call_command("expire_missions", "--dry-run", stdout=out)
+        self.assertIn("Would expire 1 mission", out.getvalue())
+        mission.refresh_from_db()
+        self.assertEqual(mission.status, Mission.ASSIGNED)
+
+    def test_sweep_is_idempotent(self):
+        from .services import expire_overdue_missions
+
+        self.make_mission(due_at=self.past())
+        self.assertEqual(expire_overdue_missions(), 1)
+        self.assertEqual(expire_overdue_missions(), 0)
+
+
+class MissionTagTests(MissionTestBase):
+    def test_parent_can_tag_a_mission(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.post(
+            reverse("mission-list"),
+            {"title": "Recycling", "xp_value": 10, "tag": "recycling"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Mission.objects.get().tag, "recycling")
+
+    def test_tag_defaults_to_blank(self):
+        self.assertEqual(self.make_mission().tag, "")
