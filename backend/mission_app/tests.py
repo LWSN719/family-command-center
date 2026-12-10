@@ -211,12 +211,25 @@ class MissionLifecycleTests(MissionTestBase):
         self.assertEqual(XPEvent.objects.count(), 0)
 
     def test_another_child_cannot_complete_someone_elses_mission(self):
+        """A sibling's mission is invisible, so this 404s rather than 403s --
+        the API must not leak that another child's mission exists."""
         sibling = make_user("leo", self.household, "child")
         mission = self.make_mission()
         self.client.force_authenticate(sibling)
         response = self.client.post(self.complete_url(mission))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        mission.refresh_from_db()
+        self.assertEqual(mission.status, Mission.ASSIGNED)
+
+    def test_a_parent_completing_for_a_child_is_still_blocked_from_approving(self):
+        """A parent can mark work done, but then cannot approve their own
+        completion -- the self-approval rule keys off the completer."""
+        mission = self.make_mission()
+        self.client.force_authenticate(self.parent)
+        self.client.post(self.complete_url(mission))
+        response = self.client.post(self.approve_url(mission))
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(response.data["code"], "not_assignee")
+        self.assertEqual(response.data["code"], "self_approval_forbidden")
 
     def test_double_complete_is_409(self):
         mission = self.make_mission()

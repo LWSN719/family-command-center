@@ -48,10 +48,16 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class MemberSerializer(serializers.ModelSerializer):
-    """Another member of the caller's household."""
+    """Another member of the caller's household.
+
+    XP and level are withheld from a child looking at anyone but themselves:
+    a child sees only their own progress, while a parent sees the household's.
+    """
 
     display_name = serializers.SerializerMethodField()
     level = serializers.SerializerMethodField()
+    xp_total = serializers.SerializerMethodField()
+    xp_balance = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -73,8 +79,22 @@ class MemberSerializer(serializers.ModelSerializer):
     def get_display_name(self, obj):
         return obj.get_full_name() or obj.username
 
+    def _may_see_progress(self, obj):
+        request = self.context.get("request")
+        if request is None or not request.user.is_authenticated:
+            return False
+        return obj.pk == request.user.pk or request.user.role == "parent"
+
     def get_level(self, obj):
+        if not self._may_see_progress(obj):
+            return None
         return progress_for_xp(obj.xp_total)["level"]
+
+    def get_xp_total(self, obj):
+        return obj.xp_total if self._may_see_progress(obj) else None
+
+    def get_xp_balance(self, obj):
+        return obj.xp_balance if self._may_see_progress(obj) else None
 
 
 class RegisterSerializer(serializers.ModelSerializer):

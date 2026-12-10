@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status as s
 from rest_framework.decorators import action
@@ -31,6 +32,15 @@ class MissionViewSet(HouseholdScopedViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+
+        # A child sees only missions assigned to them, plus unassigned ones
+        # (the claimable pool, which is nobody's private data). A parent sees
+        # the whole household.
+        if not is_parent(self.request.user):
+            queryset = queryset.filter(
+                Q(assignee=self.request.user) | Q(assignee__isnull=True)
+            )
+
         params = self.request.query_params
 
         status_param = params.get("status")

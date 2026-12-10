@@ -102,7 +102,11 @@ class HouseholdViewSet(viewsets.ModelViewSet):
 
         if request.method == "GET":
             members = household.members.all().order_by("id")
-            return Response(MemberSerializer(members, many=True).data)
+            return Response(
+                MemberSerializer(
+                    members, many=True, context={"request": request}
+                ).data
+            )
 
         denied = self.check_parent()
         if denied:
@@ -128,7 +132,10 @@ class HouseholdViewSet(viewsets.ModelViewSet):
                 member.avatar_color = data["avatar_color"]
             member.save(update_fields=["role", "household", "avatar_color"])
 
-        return Response(MemberSerializer(member).data, status=s.HTTP_201_CREATED)
+        return Response(
+            MemberSerializer(member, context={"request": request}).data,
+            status=s.HTTP_201_CREATED,
+        )
 
     @action(detail=True, methods=["post"], url_path="rotate-invite")
     def rotate_invite(self, request, pk=None):
@@ -198,12 +205,29 @@ class MemberViewSet(viewsets.ModelViewSet):
             return User.objects.none()
         return User.objects.filter(household_id=household_id).order_by("id")
 
+    def _self_or_parent(self, target):
+        """A child may read only their own progress; a parent reads anyone's."""
+        actor = self.request.user
+        if target.pk == actor.pk or is_parent(actor):
+            return None
+        return Response(
+            {
+                "detail": "You can only view your own progress.",
+                "code": "own_progress_only",
+            },
+            status=s.HTTP_403_FORBIDDEN,
+        )
+
     @action(detail=True, methods=["get"], url_path="xp")
     def xp(self, request, pk=None):
         """GET /api/members/{id}/xp/ -- balance, lifetime, level, progress."""
         from xp_app.services import member_xp_summary
 
-        return Response(member_xp_summary(self.get_object()))
+        member = self.get_object()
+        denied = self._self_or_parent(member)
+        if denied:
+            return denied
+        return Response(member_xp_summary(member))
 
     @action(detail=True, methods=["get"], url_path="achievements")
     def achievements(self, request, pk=None):
@@ -213,6 +237,9 @@ class MemberViewSet(viewsets.ModelViewSet):
         from xp_app.services import computed_totals
 
         member = self.get_object()
+        denied = self._self_or_parent(member)
+        if denied:
+            return denied
         earned = MemberAchievement.objects.filter(member=member).select_related(
             "achievement"
         )

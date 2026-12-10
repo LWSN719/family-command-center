@@ -34,3 +34,51 @@ class HouseholdScopedViewSet(viewsets.ModelViewSet):
         A `household` in the request body is ignored, never trusted.
         """
         serializer.save(**{self.household_field: self.request.user.household})
+
+
+class ParentWritesViewSet(HouseholdScopedViewSet):
+    """Household-scoped, with every write restricted to parents.
+
+    Shared household surfaces -- the calendar, lists, the meal plan, the note
+    board -- are readable by every member and changed only by a parent. The
+    rule lives here so each app does not re-implement it.
+    """
+
+    parent_required_message = "Only a parent can change that."
+
+    def deny_non_parent(self):
+        from rest_framework import status as s
+        from rest_framework.response import Response
+
+        from .permissions import is_parent
+
+        if is_parent(self.request.user):
+            return None
+        return Response(
+            {
+                "detail": self.parent_required_message,
+                "code": "parent_role_required",
+            },
+            status=s.HTTP_403_FORBIDDEN,
+        )
+
+    def create(self, request, *args, **kwargs):
+        return self.deny_non_parent() or super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        return self.deny_non_parent() or super().update(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        return self.deny_non_parent() or super().partial_update(
+            request, *args, **kwargs
+        )
+
+    def destroy(self, request, *args, **kwargs):
+        return self.deny_non_parent() or super().destroy(request, *args, **kwargs)
+
+    def perform_create(self, serializer):
+        """Bind to the caller's household and record who created it."""
+        extra = {self.household_field: self.request.user.household}
+        if any(f.name == "created_by" for f in serializer.Meta.model._meta.get_fields()):
+            extra["created_by"] = self.request.user
+        serializer.save(**extra)

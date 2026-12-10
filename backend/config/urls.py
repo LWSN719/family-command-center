@@ -11,4 +11,9 @@ urlpatterns = [
     path("api/", include("xp_app.urls")),
     path("api/", include("reward_app.urls")),
     path("api/", include("achievement_app.urls")),
+    path("api/", include("calendar_app.urls")),
+    path("api/", include("list_app.urls")),
+    path("api/", include("meal_app.urls")),
+    path("api/", include("note_app.urls")),
+    path("api/", include("integration_app.urls")),
 ]

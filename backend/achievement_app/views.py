@@ -23,20 +23,27 @@ class AchievementViewSet(
     def _target_member(self):
         """?member= picks whose earned state to show; defaults to the caller.
 
-        Only members of the caller's household are addressable.
+        Only members of the caller's household are addressable, and a child
+        may only ask about themselves.
         """
         member_param = self.request.query_params.get("member")
         if not member_param:
             return self.request.user
 
+        from household_app.permissions import is_parent
         from user_app.models import User
 
         if member_param == "me":
             return self.request.user
         if not member_param.isdigit():
             return None
+
+        target_id = int(member_param)
+        if target_id != self.request.user.pk and not is_parent(self.request.user):
+            return None
+
         return User.objects.filter(
-            pk=int(member_param), household_id=self.request.user.household_id
+            pk=target_id, household_id=self.request.user.household_id
         ).first()
 
     def get_serializer_context(self):

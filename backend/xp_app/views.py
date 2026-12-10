@@ -32,6 +32,10 @@ class XPEventViewSet(
             household_id=household_id
         ).select_related("member", "created_by", "mission")
 
+        # A child sees only their own ledger; a parent sees the household's.
+        if not is_parent(self.request.user):
+            queryset = queryset.filter(member=self.request.user)
+
         params = self.request.query_params
         member = params.get("member")
         if member:

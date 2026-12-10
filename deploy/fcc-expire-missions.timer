@@ -1,0 +1,13 @@
+[Unit]
+Description=Run the Family Command Center mission expiry sweep every 15 minutes
+
+[Timer]
+# Shortly after boot, then every 15 minutes.
+OnBootSec=5min
+OnUnitActiveSec=15min
+# Catch up after downtime rather than skipping a window.
+Persistent=true
+Unit=fcc-expire-missions.service
+
+[Install]
+WantedBy=timers.target

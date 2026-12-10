@@ -18,3 +18,14 @@ MAILERS = {
     "default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}
 }
 DEBUG = False
+
+# The provider tests deliberately exercise upstream failures, which log
+# warnings. Silence them so a passing run has clean output.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"null": {"class": "logging.NullHandler"}},
+    "loggers": {
+        "integration_app.providers": {"handlers": ["null"], "propagate": False},
+    },
+}

@@ -1,0 +1,16 @@
+# Sweep past-due missions into the expired state.
+# Install:
+#   sudo cp deploy/fcc-expire-missions.* /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now fcc-expire-missions.timer
+#   systemctl list-timers fcc-expire-missions.timer
+[Unit]
+Description=Family Command Center - expire past-due missions
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=fcc
+WorkingDirectory=/srv/family-command-center/backend
+Environment=DJANGO_SETTINGS_MODULE=config.settings
+ExecStart=/srv/family-command-center/backend/.venv/bin/python manage.py expire_missions

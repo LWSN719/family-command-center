@@ -2,9 +2,10 @@
 
 Planning document for the Family Command Center REST API.
 
-> **Status:** authentication, households/members, missions, the XP ledger,
-> rewards, redemptions and achievements are **implemented and tested**;
-> calendar, lists, meals, notes, weather and holidays are still a proposal. Shipped sections are marked ✅ and describe
+> **Status:** **the Core MVP is complete.** Every Part 1 endpoint is
+> implemented and tested (340 tests). Part 2 remains future work. Sections
+> are marked ✅ where they ship; notes marked "Shipped change" record where
+> the implementation differs from the original proposal. Shipped sections are marked ✅ and describe
 > what the code actually does. This file records the shape of the API so the
 > frontend and backend can be built against the same contract.
 
@@ -194,7 +195,27 @@ Object-level checks (`has_object_permission`) back this up so a stray
 | Invite or remove household members | ✅ | ❌ |
 | Change another member's role | ✅ | ❌ |
 | Adjust XP manually | ✅ | ❌ |
-| View another member's XP, missions, achievements | ✅ | ✅ (read-only) |
+| View another member's XP, missions, achievements | ✅ | ❌ (own only) |
+
+> **Shipped change — children see only their own progress.** The row above
+> originally allowed a child to view a sibling's XP, missions and
+> achievements read-only. That was reversed by an explicit product decision:
+> a child now sees only their own missions, XP ledger and badges, while a
+> parent sees the whole household. Concretely:
+>
+> - `GET /api/missions/` returns a child's own missions plus **unassigned**
+>   ones (the claimable pool, which is nobody's private data).
+> - `GET /api/xp-events/` is filtered to the caller for a child.
+> - `GET /api/members/{id}/xp/` and `/achievements/` return **403**
+>   (`own_progress_only`) when a child asks about anyone but themselves.
+> - `GET /api/achievements/?member=` ignores another member's id for a child.
+> - Member lists still show every member's **name and avatar** — a family
+>   needs those — but `xp_total`, `xp_balance` and `level` come back `null`
+>   for anyone but the caller.
+>
+> **Shared** household surfaces are unaffected: the calendar, lists, meal
+> plan, note board, weather and holidays are readable by every member, since
+> a shared calendar a child cannot see would be pointless.
 
 A child **cannot** approve their own work — this is the integrity rule the
 whole XP economy rests on. `POST /api/missions/{id}/approve/` rejects the
@@ -273,15 +294,43 @@ checked.
 - `DELETE /api/households/{id}/` likewise detaches every member instead of
   cascading.
 
-## Calendar and events
+## Calendar and events ✅
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
 | GET, POST | `/api/events/` | List or create events (filter: `?start=`, `?end=`, `?member=`) | any / parent |
 | GET, PATCH, DELETE | `/api/events/{id}/` | Manage a single event | any / parent |
 
-`?start=` and `?end=` are inclusive `YYYY-MM-DD` bounds. Omitting both
-defaults to the current week in the household timezone.
+`?start=` and `?end=` are inclusive `YYYY-MM-DD` bounds, interpreted in the
+household's timezone — so a 23:30 local event on the 3rd is found by a query
+for the 3rd, even though it is 05:30 UTC on the 4th. Omitting both defaults
+to the current week; **weeks run Monday to Sunday (ISO 8601)**. Passing only
+one of the two returns that single day, a reversed range is tolerated, and an
+unparseable date falls back to the default week rather than erroring.
+
+`?member=` accepts an id or `me` and matches on attendees.
+
+**Event object**
+
+```json
+{
+  "id": 12,
+  "title": "Soccer practice",
+  "description": "Bring the blue kit.",
+  "location": "Civic Field",
+  "starts_at": "2026-12-11T23:00:00Z",
+  "ends_at": "2026-12-12T00:30:00Z",
+  "all_day": false,
+  "attendees": [3],
+  "attendee_names": ["Maya"],
+  "color": "#4F46E5",
+  "created_by": 1
+}
+```
+
+Attendees must belong to the caller's household. An event may have none,
+which means it is for the whole household. `ends_at` before `starts_at` is a
+**400**.
 
 ## Missions ✅
 
@@ -595,7 +644,7 @@ actually unlocked them — a later approval does not repeat them.
 caller's household; an id outside it yields `earned: false` and
 `progress: null` rather than leaking anything.
 
-## Shopping and lists
+## Shopping and lists ✅
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
@@ -604,27 +653,50 @@ caller's household; an id outside it yields `earned: false` and
 | GET, POST | `/api/lists/{id}/items/` | List or add items | any member |
 | PATCH, DELETE | `/api/list-items/{id}/` | Update or remove an item | any member |
 
-Children can add and check off items but cannot delete a whole list.
+Children can add and check off items but cannot create or delete a whole
+list — that is the one place a child writes to a shared surface.
+
+Checking an item off stamps `done_at` and `done_by`; unchecking clears both.
+A list reports `item_count` and `done_count` so the UI can show progress
+without fetching the items. Items are created only through
+`/api/lists/{id}/items/`, so the parent list and household are always set
+together; `POST /api/list-items/` is a **405**. Deleting a list cascades to
+its items.
 
 > **Note:** this section was "shopping, groceries, to-do" before the rename.
 > Personal to-dos are now [missions](#missions); lists are for things you
 > buy, not things you do.
 
-## Meal planning
+## Meal planning ✅
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
-| GET, POST | `/api/meals/` | List or create planned meals (filter: `?week=`) | any / parent |
+| GET, POST | `/api/meals/` | List or create planned meals (filter: `?week=`, `?start=`, `?end=`, `?all=`) | any / parent |
 | GET, PATCH, DELETE | `/api/meals/{id}/` | Manage a single meal | any / parent |
 
-## Notes and announcements
+`slot` is one of `breakfast`, `lunch`, `dinner`, `snack`, and a household may
+plan **one meal per slot per day** — a clash is a **400** on `slot`, not a
+database error. Editing a meal does not clash with itself, and two households
+may of course plan the same slot on the same day.
+
+`?week=` accepts **any** date in the wanted week and returns that Monday to
+Sunday, so a client can simply send today. Omitting every filter returns the
+current week; `?all=true` returns the whole plan.
+
+## Notes and announcements ✅
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
-| GET, POST | `/api/notes/` | List or create household notes | any / parent |
+| GET, POST | `/api/notes/` | List or create household notes (filter: `?pinned=`, `?include_expired=`) | any / parent |
 | GET, PATCH, DELETE | `/api/notes/{id}/` | Manage a single note | any / parent |
 
-## Weather
+Pinned notes sort to the top. A note may carry `expires_at`; expired notes
+drop off the board by default and are still retrievable with
+`?include_expired=true`, which is what makes a time-limited announcement
+possible without a cleanup job. Each note reports `is_expired` and
+`created_by_name`.
+
+## Weather ✅
 
 Backed by [Open-Meteo](https://open-meteo.com/en/docs) — free, no API key, no
 attribution requirement for non-commercial use. The browser never calls
@@ -700,9 +772,22 @@ the frontend never ships a code lookup table:
 **`GET /api/weather/locations/?q=Denver`** proxies
 `https://geocoding-api.open-meteo.com/v1/search?name=Denver&count=5` and
 returns trimmed results (`name`, `admin1`, `country_code`, `latitude`,
-`longitude`, `timezone`) for the household setup picker.
+`longitude`, `timezone`) for the household setup picker. `?q=` needs at
+least two characters (**400**, `query_too_short`).
 
-## Holidays
+**Shipped notes:**
+
+- Both weather responses carry `stale` alongside `cached`, so the UI can
+  distinguish "from cache" from "the provider is down and this is the last
+  good copy".
+- A household with no `latitude`/`longitude` gets **400**
+  (`location_not_set`) rather than a confusing upstream error. Out-of-range
+  coordinates are **400** (`invalid_coordinates`).
+- `?days=` outside 1–16 is **400** (`invalid_days`); a non-numeric value
+  falls back to the default 7.
+- Location search is parent-only, matching the setup flow it exists for.
+
+## Holidays ✅
 
 Backed by [Nager.Date](https://date.nager.at/API) — free, no API key.
 
@@ -727,6 +812,17 @@ the current year in the household timezone.
 ```
 GET https://date.nager.at/api/v4/Holidays/US/2026
 ```
+
+v4 field names are normalized on the way out, so the client never sees the
+v3/v4 split: `nationalHoliday` becomes `national`, `subdivisionCodes` becomes
+`subdivision_codes`, `holidayTypes` becomes `types`, `countryCode` becomes
+`country_code`.
+
+`/api/holidays/upcoming/` adds `days_away` to each entry and **looks into
+next year** when the current one is exhausted, so a query in late December
+still returns five holidays rather than an empty list. `?country=` must be a
+two-letter code (**400**, `invalid_country`) and `?year=` must be a sensible
+number (**400**, `invalid_year`).
 
 **`GET /api/holidays/upcoming/?limit=3`** — we filter to public holidays,
 drop observances the family doesn't get a day off for, and resolve
@@ -760,7 +856,7 @@ Because v4's `Holidays/{country}/{year}` is year-scoped, `upcoming/` near
 year-end fetches both the current and next year and merges them — the example
 above crosses from 2026 into 2027.
 
-## Caching external API responses
+## Caching external API responses ✅
 
 Redis sits in front of both providers. Neither Open-Meteo nor Nager.Date
 requires a key, but both rate-limit by IP — and a wall-mounted family
@@ -792,10 +888,18 @@ near-identical locations share a cache entry.
   `cached` and `fetched_at` so the UI can show "updated 4 minutes ago", but
   the contract is identical either way.
 
-Planned: `django-redis` as the `CACHES` backend, with `REDIS_URL` added to
-`.env.example` and a `redis` service in `docker-compose.yml`. A degraded
-Redis must not take the API down — if Redis is unreachable, fall through to a
-live upstream call rather than erroring.
+**Shipped:** Django's built-in `django.core.cache.backends.redis.RedisCache`
+is the `CACHES` backend (Django 4.0+ ships Redis support, so the extra
+`django-redis` dependency was not needed), pointed at `REDIS_URL`, with a
+`redis` service in `docker-compose.yml`.
+
+A degraded Redis does not take the API down: every cache read and write is
+wrapped, and a failure falls through to a live upstream call rather than
+erroring. Two tests assert this by making `cache.get` and `cache.set` raise.
+
+All of the rules above are covered by tests with the provider mocked —
+nothing in the suite touches the network. Stale-on-failure is implemented
+with a second `:last-good` key held for 12× the fresh TTL.
 
 ## Real-time updates (polling)
 
@@ -829,13 +933,16 @@ enough without it.
 
 ## MVP build order
 
-1. Auth, households, members, role permissions, household scoping
-2. Missions + completion/approval + XP ledger
-3. Rewards + redemptions
-4. Achievements
-5. Calendar, lists, meals, announcements
-6. Weather + holidays + Redis caching
-7. Polling and ETags
+1. ✅ Auth, households, members, role permissions, household scoping
+2. ✅ Missions + completion/approval + XP ledger
+3. ✅ Rewards + redemptions
+4. ✅ Achievements
+5. ✅ Calendar, lists, meals, announcements
+6. ✅ Weather + holidays + Redis caching
+7. ⬜ Polling and ETags — **not built.** Clients can poll at the intervals
+   above today; what is missing is `ETag`/`If-None-Match` support, so an
+   unchanged list is a full 200 rather than a 304. This is a bandwidth
+   optimization, not a correctness gap.
 
 Steps 1–3 are the differentiator and the demo. Step 5 is familiar CRUD and
 can be parallelized. Step 6 is self-contained and safe to cut under time

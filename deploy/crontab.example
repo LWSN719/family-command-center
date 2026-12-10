@@ -1,0 +1,5 @@
+# Family Command Center scheduled jobs (alternative to the systemd timer).
+# Install with:  crontab -u fcc deploy/crontab.example
+#
+# Expire past-due missions every 15 minutes.
+*/15 * * * * cd /srv/family-command-center/backend && DJANGO_SETTINGS_MODULE=config.settings .venv/bin/python manage.py expire_missions >> /var/log/fcc/expire_missions.log 2>&1

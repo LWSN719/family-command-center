@@ -51,6 +51,11 @@ INSTALLED_APPS = [
     'xp_app',
     'reward_app',
     'achievement_app',
+    'calendar_app',
+    'list_app',
+    'meal_app',
+    'note_app',
+    'integration_app',
 ]
 
 MIDDLEWARE = [
