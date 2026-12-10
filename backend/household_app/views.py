@@ -1,0 +1,227 @@
+from django.db import transaction
+from django.db.models import Count
+from rest_framework import status as s
+from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from user_app.serializers import MemberSerializer
+
+from .models import Household
+from .permissions import IsSelfOrParent, is_parent
+from .serializers import (
+    HouseholdSerializer,
+    InviteMemberSerializer,
+    JoinHouseholdSerializer,
+)
+
+
+def _with_member_count(queryset):
+    return queryset.annotate(member_count_annotated=Count("members"))
+
+
+class HouseholdViewSet(viewsets.ModelViewSet):
+    """/api/households/
+
+    A user belongs to exactly one household in the MVP, so the list route
+    returns a one-element list or an empty one -- not a detail object. That
+    keeps the frontend on a single list-shaped hook and survives the
+    multi-household change later.
+    """
+
+    serializer_class = HouseholdSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        household_id = getattr(self.request.user, "household_id", None)
+        if household_id is None:
+            return Household.objects.none()
+        return _with_member_count(Household.objects.filter(pk=household_id))
+
+    def check_parent(self):
+        if not is_parent(self.request.user):
+            return Response(
+                {
+                    "detail": "Only a parent can do that.",
+                    "code": "parent_role_required",
+                },
+                status=s.HTTP_403_FORBIDDEN,
+            )
+        return None
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        if request.user.household_id is not None:
+            return Response(
+                {
+                    "detail": "You already belong to a household.",
+                    "code": "already_in_household",
+                },
+                status=s.HTTP_409_CONFLICT,
+            )
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        household = serializer.save()
+
+        # The creator is automatically the household's first parent.
+        request.user.household = household
+        request.user.role = "parent"
+        request.user.save(update_fields=["household", "role"])
+
+        return Response(
+            self.get_serializer(_with_member_count(
+                Household.objects.filter(pk=household.pk)
+            ).first()).data,
+            status=s.HTTP_201_CREATED,
+        )
+
+    def update(self, request, *args, **kwargs):
+        return self.check_parent() or super().update(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        return self.check_parent() or super().partial_update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        denied = self.check_parent()
+        if denied:
+            return denied
+        household = self.get_object()
+        with transaction.atomic():
+            household.members.update(household=None)
+            household.delete()
+        return Response(status=s.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["get", "post"], url_path="members")
+    def members(self, request, pk=None):
+        household = self.get_object()
+
+        if request.method == "GET":
+            members = household.members.all().order_by("id")
+            return Response(MemberSerializer(members, many=True).data)
+
+        denied = self.check_parent()
+        if denied:
+            return denied
+
+        serializer = InviteMemberSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        from user_app.models import User
+
+        with transaction.atomic():
+            member = User.objects.create_user(
+                username=data["username"],
+                password=data["password"],
+                email=data.get("email", ""),
+                first_name=data.get("first_name", ""),
+                last_name=data.get("last_name", ""),
+            )
+            member.role = data["role"]
+            member.household = household
+            if data.get("avatar_color"):
+                member.avatar_color = data["avatar_color"]
+            member.save(update_fields=["role", "household", "avatar_color"])
+
+        return Response(MemberSerializer(member).data, status=s.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="rotate-invite")
+    def rotate_invite(self, request, pk=None):
+        household = self.get_object()
+        denied = self.check_parent()
+        if denied:
+            return denied
+        return Response({"invite_code": household.rotate_invite_code()})
+
+
+class JoinHousehold(APIView):
+    """POST /api/households/join/ -- join with an invite code."""
+
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request):
+        if request.user.household_id is not None:
+            return Response(
+                {
+                    "detail": "You already belong to a household.",
+                    "code": "already_in_household",
+                },
+                status=s.HTTP_409_CONFLICT,
+            )
+
+        serializer = JoinHouseholdSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            household = Household.objects.get(
+                invite_code=serializer.validated_data["invite_code"]
+            )
+        except Household.DoesNotExist:
+            return Response(
+                {
+                    "detail": "That invite code is not valid.",
+                    "code": "invalid_invite_code",
+                },
+                status=s.HTTP_404_NOT_FOUND,
+            )
+
+        request.user.household = household
+        request.user.role = "child"
+        request.user.save(update_fields=["household", "role"])
+
+        return Response(
+            HouseholdSerializer(
+                _with_member_count(Household.objects.filter(pk=household.pk)).first()
+            ).data,
+            status=s.HTTP_200_OK,
+        )
+
+
+class MemberViewSet(viewsets.ModelViewSet):
+    """/api/members/{id}/ -- manage a single member of the caller's household."""
+
+    serializer_class = MemberSerializer
+    permission_classes = [IsAuthenticated, IsSelfOrParent]
+    http_method_names = ["get", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        from user_app.models import User
+
+        household_id = getattr(self.request.user, "household_id", None)
+        if household_id is None:
+            return User.objects.none()
+        return User.objects.filter(household_id=household_id).order_by("id")
+
+    def perform_update(self, serializer):
+        # Only a parent may change someone's role, and nobody may change
+        # their own -- a child must not be able to promote themselves.
+        if "role" in serializer.validated_data:
+            target = serializer.instance
+            actor = self.request.user
+            if not is_parent(actor) or target.pk == actor.pk:
+                from rest_framework.exceptions import PermissionDenied
+
+                raise PermissionDenied("Only a parent can change another member's role.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        from rest_framework.exceptions import PermissionDenied, ValidationError
+
+        actor = self.request.user
+        if not is_parent(actor):
+            raise PermissionDenied("Only a parent can remove a member.")
+        if instance.pk == actor.pk:
+            raise ValidationError(
+                {
+                    "detail": "You cannot remove yourself from the household.",
+                    "code": "cannot_remove_self",
+                }
+            )
+        # Removing a member detaches them; the account and its history stay.
+        instance.household = None
+        instance.role = "parent"
+        instance.save(update_fields=["household", "role"])

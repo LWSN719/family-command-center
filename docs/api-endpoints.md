@@ -2,9 +2,11 @@
 
 Planning document for the Family Command Center REST API.
 
-> **Status:** nothing below is implemented. This file records the intended
-> shape of the API so the frontend and backend can be built against the same
-> contract. Treat every route here as a proposal until it ships.
+> **Status:** authentication and households/members are **implemented and
+> tested**; everything from [Calendar and events](#calendar-and-events)
+> onward is still a proposal. Shipped sections are marked ✅ and describe
+> what the code actually does. This file records the shape of the API so the
+> frontend and backend can be built against the same contract.
 
 The API is split into two tiers so work can be prioritized:
 
@@ -62,7 +64,7 @@ Field-level validation errors use DRF's default shape:
 
 # Part 1 — Core MVP
 
-## Authentication
+## Authentication ✅
 
 DRF's built-in `rest_framework.authtoken`. One long-lived token per user,
 created at login and destroyed at logout. There is **no refresh endpoint** —
@@ -81,14 +83,36 @@ tokens do not expire on a timer; logging out invalidates them.
 { "username": "dad", "password": "..." }
 ```
 
+Register and login return the **same** shape, so the frontend can share one
+handler:
+
 ```json
 {
   "token": "9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b",
-  "user_id": 1,
-  "role": "parent",
-  "household_id": 1
+  "user": {
+    "id": 1,
+    "username": "dad",
+    "email": "dad@example.com",
+    "first_name": "Steve",
+    "last_name": "",
+    "role": "parent",
+    "household": { "id": 1, "name": "The Lawsons" },
+    "xp_total": 0,
+    "level": 1,
+    "avatar_color": "blue"
+  }
 }
 ```
+
+> Shipped change: this replaces the originally planned flat
+> `{token, user_id, role, household_id}`. The nested `user` is exactly what
+> `GET /api/auth/me/` returns, so login can seed the client's user store
+> without a follow-up request.
+
+A failed login returns **401** with
+`{"detail": "Invalid username or password.", "code": "invalid_credentials"}`
+— identical for an unknown username and a wrong password, so the endpoint
+can't be used to enumerate accounts.
 
 Every subsequent request sends:
 
@@ -107,10 +131,14 @@ Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b
   "role": "parent",
   "household": { "id": 1, "name": "The Lawsons" },
   "avatar_color": "#4F46E5",
-  "xp_total": null,
-  "level": null
+  "xp_total": 0,
+  "level": 1
 }
 ```
+
+`household` is `null` until the user creates or joins one. `level` is derived
+from `xp_total`: level 1 starts at 0 XP, level 2 at 100, and every level
+after that is 150 XP wide (`user_app/leveling.py`).
 
 **`PATCH /api/auth/me/`** accepts `first_name`, `last_name`, `email`, and
 `avatar_color` only. `role`, `household`, `xp_total`, and `level` are
@@ -122,10 +150,16 @@ current password and a dedicated route. Deferred to
 [Future features](#authentication-and-accounts); MVP users reset passwords
 through the Django admin.
 
-## Permissions and scoping
+## Permissions and scoping ✅
 
-Two roles: **`parent`** and **`child`**. Role lives on the household
-membership, not on the Django `User`.
+Two roles: **`parent`** and **`child`**.
+
+> Shipped change: `role` and `household` live **on the `User` model**, not on
+> a separate `Membership` record. The MVP rule is one household per user, so
+> a join table bought nothing but an extra hop. Read
+> `request.user.household` and `request.user.role`. The membership model is
+> still the right design for [multi-household support](#multi-household-support);
+> moving to it later is a data migration, not an API change.
 
 ### Household isolation
 
@@ -133,9 +167,10 @@ Every household-owned model carries a `household` foreign key. Two rules are
 enforced in a shared base `ViewSet`, not per-view:
 
 1. **Queryset filtering.** `get_queryset()` always filters to
-   `self.request.user.membership.household`. A record in another household is
+   `self.request.user.household`. A record in another household is
    invisible, so it returns **404**, never 403 — the API must not leak the
-   existence of other households' data.
+   existence of other households' data. Implemented once in
+   `HouseholdScopedViewSet` (`household_app/mixins.py`) and covered by tests.
 2. **Write binding.** `perform_create()` sets `household` from the request
    user. A `household` field in the request body is ignored, never trusted.
 
@@ -167,14 +202,16 @@ approver if they are the completer, even when that user is a parent.
 
 ### Planned DRF permission classes
 
+Implemented in `household_app/permissions.py`:
+
 | Class | Rule |
 | --- | --- |
-| `IsHouseholdMember` | Caller has a membership; queryset is scoped to it |
+| `IsHouseholdMember` | Caller has a household; queryset is scoped to it |
 | `IsParent` | Caller's membership role is `parent` |
 | `IsParentOrReadOnly` | Safe methods for all members, writes for parents |
 | `IsSelfOrParent` | Caller is the target member, or a parent in the same household |
 
-## Households and members
+## Households and members ✅
 
 A user belongs to **exactly one household** in the MVP. Creating a second one
 while already a member returns **409**. The multi-household model is designed
@@ -187,6 +224,8 @@ for but not built — see [Future features](#multi-household-support).
 | GET, POST | `/api/households/{id}/members/` | List members, or invite one | any / parent |
 | GET, PATCH, DELETE | `/api/members/{id}/` | Manage a single member | `IsSelfOrParent` |
 | POST | `/api/households/join/` | Join an existing household with an invite code | any |
+
+| POST | `/api/households/{id}/rotate-invite/` | Issue a fresh invite code | parent |
 
 The creator of a household is automatically its first `parent`.
 `GET /api/households/` returns a one-element list (or empty) rather than a
@@ -209,6 +248,30 @@ endpoints read:
   "member_count": 4
 }
 ```
+
+`invite_code` is server-generated and read-only — a code in the request body
+is ignored. Codes look like `FCC-7K2P`; the alphabet omits `I`, `O`, `0` and
+`1` so a code read aloud isn't ambiguous. Submitting one is case-insensitive.
+`country_code` is normalized to uppercase, and latitude/longitude are range
+checked.
+
+**Shipped behaviour worth knowing:**
+
+- `POST /api/households/{id}/members/` creates the account outright
+  (`username`, `password`, `role`, optional name/email/colour) and returns the
+  member. There is no email invite flow in the MVP — a parent makes the child's
+  account and hands over the credentials, which is how a child account gets
+  created anyway.
+- `POST /api/households/join/` sets the joiner's role to `child`; a parent can
+  promote them afterwards via `PATCH /api/members/{id}/`.
+- Nobody can change **their own** role, parent included — that's what stops a
+  child promoting themselves.
+- `DELETE /api/members/{id}/` **detaches** the member (sets `household` to
+  null) rather than deleting the account, so their XP ledger and mission
+  history survive. A parent cannot remove themselves (**400**,
+  `cannot_remove_self`).
+- `DELETE /api/households/{id}/` likewise detaches every member instead of
+  cascading.
 
 ## Calendar and events
 

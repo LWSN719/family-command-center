@@ -2,8 +2,11 @@
 
 A full-stack web application for coordinating a household in one place.
 
-> **Status:** project scaffold only. No dependencies installed, no Django or
-> React project initialized, and no application functionality implemented yet.
+> **Status:** backend in progress. Django + DRF are initialized and the
+> **auth and household/member APIs are implemented and tested** (54 tests).
+> Calendar, missions, XP, rewards, achievements, lists, meals, notes, weather
+> and holidays are specified in [docs/api-endpoints.md](docs/api-endpoints.md)
+> but not built. The frontend is not initialized yet.
 
 ## Tech stack
 
@@ -20,10 +23,17 @@ A full-stack web application for coordinating a household in one place.
 
 ```
 family-command-center/
-├── backend/                 # Django project + DRF API (not yet initialized)
+├── backend/
+│   ├── config/              # Django settings, URLs, pagination
+│   │   ├── settings.py
+│   │   └── settings_test.py # Fast settings for the test suite
+│   ├── user_app/            # Custom User, auth endpoints, XP leveling
+│   ├── household_app/       # Household, members, permissions, scoping base
+│   └── manage.py
 ├── frontend/                # React + Vite app (not yet initialized)
 ├── docs/
-│   └── api-endpoints.md     # Planned REST API surface
+│   └── api-endpoints.md     # REST API surface; ✅ marks what has shipped
+├── docker-compose.yml       # PostgreSQL + Redis for local dev
 ├── .env.example             # Template for local environment variables
 ├── .gitignore
 └── README.md
@@ -31,26 +41,59 @@ family-command-center/
 
 ## Getting started
 
-Nothing is installed yet. When the project is scaffolded for real, the flow
-will be:
-
 1. Copy the environment template and fill in local values:
    ```bash
    cp .env.example .env
    ```
-2. Initialize the backend (Django + DRF) inside `backend/`.
-3. Initialize the frontend (React + Vite) inside `frontend/`.
-4. Add `docker-compose.yml` to run the web, api, and PostgreSQL services.
-5. Bring the stack up:
+2. Start PostgreSQL and Redis:
    ```bash
-   docker compose up --build
+   docker compose up -d
+   ```
+3. Install backend dependencies and run migrations:
+   ```bash
+   cd backend
+   python -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/python manage.py migrate
+   ```
+4. Run the API:
+   ```bash
+   .venv/bin/python manage.py runserver
    ```
 
-Expected local URLs once running:
+The frontend is not initialized yet.
 
-- Frontend: http://localhost:5173
+Local URLs:
+
 - API: http://localhost:8000/api
-- PostgreSQL: localhost:5432
+- Django admin: http://localhost:8000/admin
+- PostgreSQL: localhost:5433 (mapped from the container's 5432)
+- Redis: localhost:6379
+- Frontend (once it exists): http://localhost:5173
+
+## Running the tests
+
+```bash
+cd backend
+.venv/bin/python manage.py test --settings=config.settings_test
+```
+
+`config.settings_test` swaps in a fast password hasher and an in-memory
+cache, which takes the suite from ~57s to under a second. It needs the
+PostgreSQL container running, and the database user needs `CREATEDB`.
+
+## Known gaps
+
+- **CORS is not enforced.** `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS`
+  are read from `.env` into settings, but `django-cors-headers` is not
+  installed, so nothing acts on them. The browser frontend will be blocked
+  until this is done:
+  ```bash
+  .venv/bin/pip install django-cors-headers
+  ```
+  then add `corsheaders` to `INSTALLED_APPS` and
+  `corsheaders.middleware.CorsMiddleware` at the top of `MIDDLEWARE`.
+- Password change/reset goes through the Django admin for now.
 
 ## Prerequisites
 

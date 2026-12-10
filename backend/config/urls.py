@@ -1,0 +1,10 @@
+"""URL configuration for the Family Command Center API."""
+
+from django.contrib import admin
+from django.urls import include, path
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/auth/", include("user_app.urls")),
+    path("api/", include("household_app.urls")),
+]
