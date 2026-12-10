@@ -1,0 +1,5 @@
+# src/hooks
+#
+# Custom hooks. Reusable logic such as useAuth, useFetch, useLocalStorage.
+#
+# Placeholder so Git tracks this directory. Delete it once you add files here.

@@ -1,0 +1,5 @@
+# src/utils
+#
+# Framework-free helpers: date formatting, XP and level maths, validation. Plain functions, easy to test.
+#
+# Placeholder so Git tracks this directory. Delete it once you add files here.

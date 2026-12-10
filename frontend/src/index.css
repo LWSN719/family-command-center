@@ -1,0 +1,4 @@
+/* Tailwind CSS v4 is configured entirely from CSS -- there is no
+   tailwind.config.js by default. Add design tokens in an @theme block and
+   custom classes with @layer when you need them. */
+@import "tailwindcss";

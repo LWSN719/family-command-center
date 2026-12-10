@@ -1,0 +1,22 @@
+# Development-only image: runs the Vite dev server with hot reload.
+# Not a production build -- the frontend deploys to AWS Amplify, which builds
+# from source itself.
+#
+# Run via docker-compose:  docker compose --profile frontend up
+FROM node:24-slim
+
+WORKDIR /app
+
+# Dependencies first, so editing source does not re-run the install layer.
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Source is bind-mounted over this at run time by docker-compose; copying it
+# keeps the image runnable on its own.
+COPY . .
+
+EXPOSE 5173
+
+# --host makes the server listen on all interfaces so it is reachable from
+# outside the container.
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

@@ -1,0 +1,5 @@
+# src/assets
+#
+# Images, icons, fonts and other static files imported by components. Files in ../public are served as-is instead.
+#
+# Placeholder so Git tracks this directory. Delete it once you add files here.

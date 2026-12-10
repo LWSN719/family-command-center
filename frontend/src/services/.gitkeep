@@ -1,0 +1,5 @@
+# src/services
+#
+# The only place that talks to the Django API. One module per resource (missions, rewards, households), all built on the shared Axios client.
+#
+# Placeholder so Git tracks this directory. Delete it once you add files here.

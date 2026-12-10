@@ -1,0 +1,5 @@
+# src/pages
+#
+# One component per route, e.g. Login, Dashboard, Missions. These compose components and own the page-level state.
+#
+# Placeholder so Git tracks this directory. Delete it once you add files here.

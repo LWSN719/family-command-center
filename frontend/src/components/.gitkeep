@@ -1,0 +1,5 @@
+# src/components
+#
+# Reusable presentational pieces used by more than one page: buttons, cards, form fields, modals. No data fetching here.
+#
+# Placeholder so Git tracks this directory. Delete it once you add files here.

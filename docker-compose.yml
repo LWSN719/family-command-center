@@ -57,5 +57,29 @@ services:
              gunicorn config.wsgi:application --bind 0.0.0.0:8000
              --workers 3 --timeout 60 --access-logfile - --error-logfile -"
 
+  # Opt-in: `docker compose --profile frontend up`.
+  # Local development normally runs Vite on the host; this is here for a
+  # container-only workflow.
+  frontend:
+    profiles: ["frontend"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: fcc_frontend
+    restart: unless-stopped
+    environment:
+      # Reached from the browser on the host, not from inside the container,
+      # so this stays localhost rather than the compose service name.
+      VITE_API_BASE_URL: http://localhost:8000/api
+      # Bind mounts do not reliably deliver file events, so poll for changes.
+      VITE_USE_POLLING: "true"
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      # Live source for hot reload, with the container's own node_modules
+      # kept in an anonymous volume so the host's copy never shadows it.
+      - ./frontend:/app
+      - /app/node_modules
+
 volumes:
   postgres_data:

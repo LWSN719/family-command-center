@@ -1,0 +1,5 @@
+# src/context
+#
+# React context providers for state many components need: the signed-in user, the household, theme.
+#
+# Placeholder so Git tracks this directory. Delete it once you add files here.

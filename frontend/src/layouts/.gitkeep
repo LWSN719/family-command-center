@@ -1,0 +1,5 @@
+# src/layouts
+#
+# Shared page chrome that wraps routes: an app shell with nav and header, and a bare layout for signed-out pages.
+#
+# Placeholder so Git tracks this directory. Delete it once you add files here.
