@@ -19,7 +19,9 @@ from .serializers import (
 
 
 def _with_member_count(queryset):
-    return queryset.annotate(member_count_annotated=Count("members"))
+    # annotate() adds a GROUP BY, which makes Django drop the model's Meta
+    # ordering -- so put it back explicitly or pagination is non-deterministic.
+    return queryset.annotate(member_count_annotated=Count("members")).order_by("name")
 
 
 class HouseholdViewSet(viewsets.ModelViewSet):
@@ -195,6 +197,13 @@ class MemberViewSet(viewsets.ModelViewSet):
         if household_id is None:
             return User.objects.none()
         return User.objects.filter(household_id=household_id).order_by("id")
+
+    @action(detail=True, methods=["get"], url_path="xp")
+    def xp(self, request, pk=None):
+        """GET /api/members/{id}/xp/ -- balance, lifetime, level, progress."""
+        from xp_app.services import member_xp_summary
+
+        return Response(member_xp_summary(self.get_object()))
 
     def perform_update(self, serializer):
         # Only a parent may change someone's role, and nobody may change

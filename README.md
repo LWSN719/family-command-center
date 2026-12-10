@@ -3,10 +3,11 @@
 A full-stack web application for coordinating a household in one place.
 
 > **Status:** backend in progress. Django + DRF are initialized and the
-> **auth and household/member APIs are implemented and tested** (54 tests).
-> Calendar, missions, XP, rewards, achievements, lists, meals, notes, weather
-> and holidays are specified in [docs/api-endpoints.md](docs/api-endpoints.md)
-> but not built. The frontend is not initialized yet.
+> **auth, household/member, mission and XP ledger APIs are implemented and
+> tested** (112 tests). Calendar, rewards, redemptions, achievements, lists,
+> meals, notes, weather and holidays are specified in
+> [docs/api-endpoints.md](docs/api-endpoints.md) but not built. The frontend
+> is not initialized yet.
 
 ## Tech stack
 
@@ -29,6 +30,8 @@ family-command-center/
 │   │   └── settings_test.py # Fast settings for the test suite
 │   ├── user_app/            # Custom User, auth endpoints, XP leveling
 │   ├── household_app/       # Household, members, permissions, scoping base
+│   ├── mission_app/         # Missions and their complete/approve/reject flow
+│   ├── xp_app/              # Append-only XP ledger and derived totals
 │   └── manage.py
 ├── frontend/                # React + Vite app (not yet initialized)
 ├── docs/
@@ -94,6 +97,11 @@ PostgreSQL container running, and the database user needs `CREATEDB`.
   then add `corsheaders` to `INSTALLED_APPS` and
   `corsheaders.middleware.CorsMiddleware` at the top of `MIDDLEWARE`.
 - Password change/reset goes through the Django admin for now.
+- The `expired` mission status exists on the model but nothing sets it; it
+  needs a scheduled sweep over `due_at`.
+- The achievements engine is not built. Mission approval already returns
+  `achievements_unlocked: []` so the client contract won't change when it
+  lands.
 
 ## Prerequisites
 

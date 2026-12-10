@@ -46,6 +46,8 @@ INSTALLED_APPS = [
     'rest_framework.authtoken',
     'user_app',
     'household_app',
+    'mission_app',
+    'xp_app',
 ]
 
 MIDDLEWARE = [

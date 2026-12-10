@@ -22,12 +22,21 @@ class UserSerializer(serializers.ModelSerializer):
             "role",
             "household",
             "xp_total",
+            "xp_balance",
             "level",
             "avatar_color",
         ]
         # role and household move through the household member routes;
-        # xp_total only moves through approved missions and redemptions.
-        read_only_fields = ["id", "username", "role", "household", "xp_total"]
+        # XP only moves through the ledger (approved missions, redemptions,
+        # named parent adjustments).
+        read_only_fields = [
+            "id",
+            "username",
+            "role",
+            "household",
+            "xp_total",
+            "xp_balance",
+        ]
 
     def get_household(self, obj):
         if obj.household_id is None:
@@ -55,10 +64,11 @@ class MemberSerializer(serializers.ModelSerializer):
             "display_name",
             "role",
             "xp_total",
+            "xp_balance",
             "level",
             "avatar_color",
         ]
-        read_only_fields = ["id", "username", "xp_total"]
+        read_only_fields = ["id", "username", "xp_total", "xp_balance"]
 
     def get_display_name(self, obj):
         return obj.get_full_name() or obj.username

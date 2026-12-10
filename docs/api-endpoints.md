@@ -2,9 +2,10 @@
 
 Planning document for the Family Command Center REST API.
 
-> **Status:** authentication and households/members are **implemented and
-> tested**; everything from [Calendar and events](#calendar-and-events)
-> onward is still a proposal. Shipped sections are marked ✅ and describe
+> **Status:** authentication, households/members, missions and the XP
+> ledger are **implemented and tested**; calendar, rewards, redemptions,
+> achievements, lists, meals, notes, weather and holidays are still a
+> proposal. Shipped sections are marked ✅ and describe
 > what the code actually does. This file records the shape of the API so the
 > frontend and backend can be built against the same contract.
 
@@ -283,7 +284,7 @@ checked.
 `?start=` and `?end=` are inclusive `YYYY-MM-DD` bounds. Omitting both
 defaults to the current week in the household timezone.
 
-## Missions
+## Missions ✅
 
 Renamed from tasks/chores. "Mission" is the single term across the API, the
 database, and the UI — there are no `/api/tasks/` or `/api/chores/` routes.
@@ -307,6 +308,14 @@ assigned ──POST /complete/──► pending_approval ──POST /approve/─
 `status` is one of `assigned`, `pending_approval`, `approved`, `rejected`,
 `expired`. Status is **read-only** through `PATCH` — it only moves via the
 three action endpoints, so XP can never be awarded by a direct field write.
+There is a test named for that rule.
+
+> `expired` is defined on the model but nothing sets it yet — it needs a
+> scheduled sweep over `due_at`, which is not built.
+
+Filters as shipped: `?status=` accepts a comma-separated list, and both
+`?assignee=` and the ledger's `?member=` accept the literal `me` as well as
+an id, so the client doesn't need its own id to ask for its own rows.
 
 **Mission object**
 
@@ -336,6 +345,7 @@ the XP that moved:
   "mission": { "id": 42, "status": "approved", "approved_by": 1, "...": "..." },
   "xp_awarded": 25,
   "member_xp_total": 480,
+  "member_xp_balance": 230,
   "level": 4,
   "achievements_unlocked": [
     { "id": 7, "slug": "recycling-champion", "name": "Recycling Champion" }
@@ -343,13 +353,26 @@ the XP that moved:
 }
 ```
 
+> Shipped change: `member_xp_balance` was added alongside `member_xp_total`,
+> so the UI can update both the level bar and the spendable total from one
+> response. `achievements_unlocked` is always `[]` for now — the achievements
+> engine is not built, but the key ships so the contract doesn't change when
+> it lands.
+
 Approving an already-approved mission returns **409**, so a double-tap on a
-slow connection can't award XP twice.
+slow connection can't award XP twice. The approval reads the mission under
+`SELECT FOR UPDATE`, so two genuinely concurrent requests can't both pass the
+status check.
+
+Approval also rejects the approver when they are the completer
+(**403**, `self_approval_forbidden`) — a parent cannot approve their own
+work, though a second parent can. Approving a mission with no assignee is a
+**409**; there is nobody to award the XP to.
 
 **`POST /api/missions/{id}/reject/`** takes `{ "note": "The bin's still full." }`
 and returns the mission at `assigned` with `rejection_note` set.
 
-## XP and progress
+## XP and progress ✅
 
 XP is an append-only ledger. A member's balance is derived from it rather
 than stored as a mutable counter, so every point is traceable to a mission,
@@ -385,6 +408,24 @@ manual grants auditable:
 ```json
 { "member": 3, "delta": 50, "reason": "Helped a neighbor shovel snow" }
 ```
+
+A negative `delta` is a penalty. A single adjustment is capped at ±1000, a
+zero delta is rejected, and a blank reason is rejected.
+
+**Append-only, as shipped.** `/api/xp-events/` serves `GET` and `POST` only;
+`PUT`, `PATCH` and `DELETE` all return **405**, in the Django admin too. A
+correction is a new row with the opposite delta, so history is never
+rewritten.
+
+**How the two totals are derived.** `xp_lifetime` is the sum of *positive*
+deltas; `xp_balance` is the sum of *all* deltas. That is what makes spending
+XP cost a member their balance but never their level.
+
+> Shipped note: `User.xp_total` and `User.xp_balance` are **caches** of this
+> derivation, written in the same transaction as the ledger row so the two
+> can't disagree (`xp_app/services.record_xp`). The ledger is the source of
+> truth; a test asserts the caches match a re-derivation after every write.
+> `xp_total` holds lifetime, which is what drives `level`.
 
 ## Rewards
 
