@@ -1,0 +1,210 @@
+/* =========================================================================
+   MEALS
+   -------------------------------------------------------------------------
+   data-slot takes meal.slot: breakfast | lunch | dinner | snack
+   Each slot has its own small color dot so a week scans quickly.
+
+   .meal-plan    The week, one row per day.
+   .meal-tonight The featured "what's for dinner" block.
+   ========================================================================= */
+
+@layer components {
+  /* ---------- Week plan ------------------------------------------------ */
+  /* <div class="meal-plan">
+       <div class="meal-plan-head" aria-hidden="true">
+         <span></span><span>Breakfast</span><span>Lunch</span><span>Dinner</span><span>Snack</span>
+       </div>
+       <section class="meal-day" data-today="true">
+         <h3 class="meal-day-label"><span>Thu</span> 11</h3>
+         <div class="meal" data-slot="breakfast">
+           <span class="meal-slot">Breakfast</span>
+           <p class="meal-name">Oatmeal and berries</p>
+         </div>
+         <div class="meal" data-slot="lunch" data-empty="true">
+           <span class="meal-slot">Lunch</span>
+           <p class="meal-name">Not planned</p>
+         </div>
+         ...
+       </section>
+     </div> */
+  .meal-plan {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .meal-plan-head {
+    display: none;
+  }
+
+  .meal-day {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem;
+  }
+  .meal-day + .meal-day {
+    border-top: 1px solid var(--color-line);
+  }
+  .meal-day > .meal {
+    grid-column: 2;
+  }
+
+  .meal-day-label {
+    grid-row: 1 / span 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .meal-day-label span {
+    color: var(--color-ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .meal-day[data-today="true"] {
+    background-color: light-dark(var(--color-olive-50), color-mix(in oklab, var(--color-olive-500) 8%, var(--color-surface)));
+  }
+  .meal-day[data-today="true"] .meal-day-label,
+  .meal-day[data-today="true"] .meal-day-label span {
+    color: light-dark(var(--color-olive-700), var(--color-olive-300));
+  }
+
+  .meal {
+    --slot-color: var(--color-meals);
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .meal[data-slot="breakfast"] { --slot-color: var(--color-marigold-400); }
+  .meal[data-slot="lunch"]     { --slot-color: var(--color-olive-500); }
+  .meal[data-slot="dinner"]    { --slot-color: var(--color-clay-500); }
+  .meal[data-slot="snack"]     { --slot-color: var(--color-lake-400); }
+
+  .meal-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--color-ink-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .meal-slot::before {
+    content: "";
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 50%;
+    background-color: var(--slot-color);
+  }
+
+  .meal-name {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
+  .meal-cook {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+  }
+
+  .meal[data-empty="true"] .meal-name {
+    color: var(--color-ink-subtle);
+    font-weight: 400;
+    font-style: italic;
+  }
+
+  /* From laptops up: a real grid, days down the side, slots across. */
+  @media (width >= 64rem) {
+    .meal-plan-head,
+    .meal-day {
+      display: grid;
+      grid-template-columns: 5rem repeat(4, minmax(0, 1fr));
+      gap: 0;
+    }
+    .meal-plan-head {
+      border-bottom: 1px solid var(--color-line);
+      background-color: var(--color-sunken);
+    }
+    .meal-plan-head span {
+      padding: 0.5rem 0.75rem;
+      color: var(--color-ink-muted);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .meal-day {
+      padding: 0;
+    }
+    .meal-day-label {
+      grid-row: auto;
+      justify-content: center;
+      padding: 0.75rem 0.5rem;
+      border-right: 1px solid var(--color-line);
+    }
+    .meal-day > .meal {
+      grid-column: auto;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.125rem 0.5rem;
+      padding: 0.75rem;
+    }
+    .meal-day > .meal .meal-name {
+      flex: 1;
+    }
+    .meal-day > .meal + .meal {
+      border-left: 1px solid var(--color-line);
+    }
+    .meal-day > .meal .meal-slot {
+      /* Column headers carry the slot name; keep only the dot. */
+      font-size: 0;
+      gap: 0;
+    }
+  }
+
+  /* ---------- Dinner tonight ------------------------------------------- */
+  /* <section class="meal-tonight">
+       <span class="icon-tile tone-meals"><CookingPot /></span>
+       <div>
+         <p class="meal-tonight-label">Dinner tonight</p>
+         <p class="meal-tonight-name">Sheet-pan chicken fajitas</p>
+         <p class="meal-cook"><span class="avatar avatar-xs" data-color="blue">DR</span> Dana is cooking</p>
+       </div>
+     </section> */
+  .meal-tonight {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+  }
+
+  .meal-tonight-label {
+    color: light-dark(var(--color-olive-700), var(--color-olive-300));
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .meal-tonight-name {
+    margin-block: 0.125rem 0.375rem;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+}

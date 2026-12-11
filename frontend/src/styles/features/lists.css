@@ -1,0 +1,108 @@
+/* =========================================================================
+   SHOPPING LISTS
+   -------------------------------------------------------------------------
+   A checklist anyone in the family can tick off. Done items stay visible,
+   muted and struck through, until someone clears them.
+
+   <ul class="checklist">
+     <li class="check-item" data-done="false">
+       <label class="check-item-label">
+         <input type="checkbox" />
+         <span class="check-item-text">Milk (2 gallons)</span>
+       </label>
+       <span class="check-item-meta">Maya</span>
+     </li>
+   </ul>
+
+   Add-item row at the bottom:
+     <form class="checklist-add"><Plus /><input class="input" placeholder="Add an item" /></form>
+   ========================================================================= */
+
+@layer components {
+  .checklist {
+    display: flex;
+    flex-direction: column;
+  }
+  .checklist > .check-item + .check-item {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+  }
+  .panel > .checklist > .check-item {
+    padding-inline: 1rem;
+  }
+
+  .check-item-label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding-block: 0.5rem;
+    cursor: pointer;
+  }
+  .check-item-label input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .check-item-text {
+    font-size: 0.9375rem;
+  }
+
+  .check-item-meta {
+    flex-shrink: 0;
+    color: var(--color-ink-subtle);
+    font-size: 0.75rem;
+  }
+
+  .check-item[data-done="true"] .check-item-text {
+    color: var(--color-ink-subtle);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  .checklist-add {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-ink-subtle);
+  }
+  .checklist-add svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .checklist-add .input {
+    border-color: transparent;
+    box-shadow: none;
+    padding-inline: 0;
+    background-color: transparent;
+  }
+  .checklist-add .input:focus-visible {
+    box-shadow: none;
+    border-color: transparent;
+  }
+  .checklist-add:focus-within {
+    color: var(--color-ink);
+  }
+
+  /* List picker row: name, progress, count (use inside .row-list). */
+  .list-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .list-progress .meter {
+    width: 4.5rem;
+  }
+}

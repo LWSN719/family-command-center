@@ -1,4 +1,47 @@
-/* Tailwind CSS v4 is configured entirely from CSS -- there is no
-   tailwind.config.js by default. Add design tokens in an @theme block and
-   custom classes with @layer when you need them. */
+/* =========================================================================
+   Family Command Center -- stylesheet entry point
+   -------------------------------------------------------------------------
+   Tailwind CSS v4 is configured entirely from CSS (no tailwind.config.js).
+   Design tokens live in styles/tokens.css inside an @theme block, which
+   also turns them into utilities (bg-surface, text-ink-muted, bg-pine-700).
+
+   Order matters: tokens, then element defaults, then layout, then
+   components, then feature-specific styles. Every custom class lives in
+   @layer components, so a Tailwind utility on the same element always wins:
+     <section class="panel p-6">   -> p-6 overrides the panel's padding
+
+   See styles/README.md for the full guide.
+   ========================================================================= */
+
 @import "tailwindcss";
+
+/* 1. Design tokens: colors, fonts, radii, shadows, tones */
+@import "./styles/tokens.css";
+
+/* 2. Element defaults: body, headings, links, focus */
+@import "./styles/base.css";
+
+/* 3. App frame: sidebar, top bar, tab bar, page */
+@import "./styles/layout.css";
+
+/* 4. Generic components, usable on any page */
+@import "./styles/components/buttons.css";
+@import "./styles/components/forms.css";
+@import "./styles/components/surfaces.css";
+@import "./styles/components/indicators.css";
+@import "./styles/components/collections.css";
+@import "./styles/components/feedback.css";
+
+/* 5. Feature treatments */
+@import "./styles/features/missions.css";
+@import "./styles/features/rewards.css";
+@import "./styles/features/achievements.css";
+@import "./styles/features/calendar.css";
+@import "./styles/features/board.css";
+@import "./styles/features/meals.css";
+@import "./styles/features/lists.css";
+@import "./styles/features/activity.css";
+@import "./styles/features/weather.css";
+
+/* 6. Wall-mounted display mode */
+@import "./styles/display.css";

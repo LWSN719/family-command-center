@@ -1,0 +1,112 @@
+/* =========================================================================
+   HOUSEHOLD ACTIVITY
+   -------------------------------------------------------------------------
+   A timeline of what happened: missions approved, rewards redeemed, badges
+   earned, notes posted. Built from the XP ledger and other lists.
+
+   data-kind   mission | reward | achievement | note | event | adjustment
+
+   <ol class="activity">
+     <li class="activity-item" data-kind="mission">
+       <span class="activity-icon"><Check /></span>
+       <p class="activity-text"><strong>Maya</strong> finished <strong>Take out the recycling</strong></p>
+       <data class="xp-delta" data-sign="positive" value="25">+25</data>
+       <time class="activity-time">2:14 PM</time>
+     </li>
+   </ol>
+   ========================================================================= */
+
+@layer components {
+  .activity {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  /* The connecting line runs behind the icons. */
+  .activity::before {
+    content: "";
+    position: absolute;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    left: 0.8125rem;
+    width: 1px;
+    background-color: var(--color-line-strong);
+  }
+
+  .activity-item {
+    --kind-bg: var(--color-surface);
+    --kind-ink: var(--color-ink-muted);
+    --kind-line: var(--color-line-strong);
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.625rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon text delta"
+      "icon time time";
+    column-gap: 0.75rem;
+    padding-block: 0.5rem;
+  }
+
+  .activity-icon {
+    grid-area: icon;
+    display: grid;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    border: 1px solid var(--kind-line);
+    border-radius: 50%;
+    background-color: var(--kind-bg);
+    color: var(--kind-ink);
+  }
+  .activity-icon svg {
+    width: 0.8125rem;
+    height: 0.8125rem;
+    stroke-width: 2.5;
+  }
+
+  .activity-text {
+    grid-area: text;
+    padding-top: 0.125rem;
+    color: var(--color-ink-muted);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .activity-text strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  .activity-item .xp-delta {
+    grid-area: delta;
+    padding-top: 0.125rem;
+    font-size: 0.875rem;
+  }
+
+  .activity-time {
+    grid-area: time;
+    color: var(--color-ink-subtle);
+    font-size: 0.75rem;
+  }
+
+  .activity-item[data-kind="mission"] {
+    --kind-bg: light-dark(var(--color-pine-100), color-mix(in oklab, var(--color-pine-500) 25%, var(--color-surface)));
+    --kind-ink: light-dark(var(--color-pine-700), var(--color-pine-200));
+    --kind-line: light-dark(var(--color-pine-200), var(--color-pine-700));
+  }
+  .activity-item[data-kind="reward"],
+  .activity-item[data-kind="achievement"] {
+    --kind-bg: light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 25%, var(--color-surface)));
+    --kind-ink: light-dark(var(--color-marigold-700), var(--color-marigold-200));
+    --kind-line: light-dark(var(--color-marigold-200), var(--color-marigold-700));
+  }
+  .activity-item[data-kind="note"] {
+    --kind-bg: light-dark(var(--color-clay-100), color-mix(in oklab, var(--color-clay-500) 25%, var(--color-surface)));
+    --kind-ink: light-dark(var(--color-clay-700), var(--color-clay-200));
+    --kind-line: light-dark(var(--color-clay-200), var(--color-clay-700));
+  }
+  .activity-item[data-kind="event"] {
+    --kind-bg: light-dark(var(--color-lake-100), color-mix(in oklab, var(--color-lake-500) 25%, var(--color-surface)));
+    --kind-ink: light-dark(var(--color-lake-700), var(--color-lake-200));
+    --kind-line: light-dark(var(--color-lake-200), var(--color-lake-700));
+  }
+}

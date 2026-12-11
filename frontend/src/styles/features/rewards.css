@@ -1,0 +1,175 @@
+/* =========================================================================
+   REWARDS AND XP
+   -------------------------------------------------------------------------
+   Rewards read like a small shop shelf: tiles with a price tag. XP is the
+   currency, always marigold (see .xp in indicators.css).
+
+   .wallet      A member's balance, level and progress. The one dark,
+                high-contrast block on a page -- use it once.
+   .reward      A catalog item.
+     data-affordable="false"  maps to reward.affordable_for_me
+     data-available="false"   maps to reward.is_available
+   .redemption  Use .row-list rows with .status data-status={r.status}.
+   ========================================================================= */
+
+@layer components {
+  /* ---------- Wallet --------------------------------------------------- */
+  /* <section class="wallet">
+       <div class="wallet-balance">
+         <p class="wallet-label">Spendable</p>
+         <data class="xp xp-lg" value="230">230</data>
+       </div>
+       <div class="wallet-level">
+         <div class="meter-label"><span class="level">Lv 4</span><span>80 / 150 to Lv 5</span></div>
+         <progress class="meter meter-xp" value="80" max="150"></progress>
+       </div>
+     </section> */
+  .wallet {
+    display: grid;
+    gap: 1rem 1.5rem;
+    padding: 1.125rem 1.25rem;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-pine-900);
+    color: var(--color-sidebar-ink);
+    --color-ink: #ffffff;
+    --color-ink-muted: var(--color-sidebar-muted);
+    --color-focus: var(--color-marigold-300);
+  }
+  .wallet .xp-lg {
+    color: #ffffff;
+  }
+  .wallet .meter {
+    background-color: rgb(255 255 255 / 0.14);
+  }
+  .wallet .meter::-webkit-progress-bar {
+    background-color: rgb(255 255 255 / 0.14);
+  }
+  .wallet .level {
+    background-color: var(--color-marigold-400);
+    color: var(--color-pine-950);
+  }
+
+  .wallet-label {
+    margin-bottom: 0.125rem;
+    color: var(--color-sidebar-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .wallet-sub {
+    margin-top: 0.125rem;
+    color: var(--color-sidebar-muted);
+    font-size: 0.8125rem;
+  }
+
+  @media (width >= 40rem) {
+    .wallet {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+    }
+  }
+
+  /* ---------- Reward catalog ------------------------------------------- */
+  .reward-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  }
+
+  .reward {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+  }
+
+  .reward-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+  }
+  .reward-top .icon-tile {
+    background-color: light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 20%, transparent));
+    color: light-dark(var(--color-marigold-700), var(--color-marigold-300));
+  }
+
+  .reward-stock {
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .reward-name {
+    font-size: 1rem;
+  }
+
+  .reward-desc {
+    flex: 1;
+    color: var(--color-ink-muted);
+    font-size: 0.875rem;
+  }
+
+  .reward-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--color-line-strong);
+  }
+
+  /* How much more XP is needed, shown when not affordable. */
+  .reward-shortfall {
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  /* ---------- Price tag ------------------------------------------------ */
+  /* A tag shape with a punched hole: <span class="price-tag"><data class="xp">150</data></span> */
+  .price-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 1.75rem;
+    padding: 0 0.625rem 0 1.125rem;
+    background:
+      radial-gradient(circle at 0.5rem 50%, var(--color-surface) 0.1875rem, transparent 0.21rem),
+      light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 24%, #161d1a));
+    clip-path: polygon(0.5rem 0, 100% 0, 100% 100%, 0.5rem 100%, 0 50%);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+  .price-tag .xp::before {
+    display: none;
+  }
+
+  /* ---------- States --------------------------------------------------- */
+  .reward[data-affordable="false"] .price-tag {
+    background:
+      radial-gradient(circle at 0.5rem 50%, var(--color-surface) 0.1875rem, transparent 0.21rem),
+      light-dark(var(--color-sand-200), #222b27);
+  }
+  .reward[data-affordable="false"] .price-tag .xp {
+    color: var(--color-ink-muted);
+  }
+
+  .reward[data-available="false"] {
+    background-color: var(--color-sunken);
+    border-style: dashed;
+  }
+  .reward[data-available="false"] .icon-tile {
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+  .reward[data-available="false"] .reward-name,
+  .reward[data-available="false"] .reward-desc {
+    color: var(--color-ink-subtle);
+  }
+}

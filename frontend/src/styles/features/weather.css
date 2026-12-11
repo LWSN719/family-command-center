@@ -1,0 +1,110 @@
+/* =========================================================================
+   WEATHER AND HOLIDAYS
+   -------------------------------------------------------------------------
+   The API already resolves each WMO code to a Lucide icon name and a label
+   (integration_app/wmo.py), so the frontend only lays them out.
+
+   <div class="weather">
+     <CloudSun class="weather-icon" />
+     <div>
+       <p class="weather-temp">41°</p>
+       <p class="weather-label">Partly cloudy</p>
+     </div>
+     <p class="weather-range">H 47° · L 29°</p>
+   </div>
+
+   <ol class="forecast">
+     <li class="forecast-day"><span>Fri</span><CloudRain /><span>44° <small>31°</small></span></li>
+   </ol>
+   ========================================================================= */
+
+@layer components {
+  .weather {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+  }
+
+  .weather-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    color: light-dark(var(--color-lake-600), var(--color-lake-300));
+    stroke-width: 1.5;
+  }
+
+  .weather-temp {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .weather-label {
+    margin-top: 0.25rem;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+
+  .weather-range {
+    margin-left: auto;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .forecast {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .forecast-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    padding-block: 0.5rem;
+    border-radius: var(--radius-md);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .forecast-day > span:first-child {
+    color: var(--color-ink-muted);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .forecast-day svg {
+    width: 1.375rem;
+    height: 1.375rem;
+    color: light-dark(var(--color-lake-600), var(--color-lake-300));
+    stroke-width: 1.75;
+  }
+  .forecast-day small {
+    color: var(--color-ink-subtle);
+    font-weight: 500;
+  }
+
+  /* Upcoming holiday line.
+     <p class="holiday-next"><Flag /> <strong>Christmas Day</strong> in 14 days</p> */
+  .holiday-next {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+  .holiday-next svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    color: var(--color-board);
+  }
+  .holiday-next strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+}

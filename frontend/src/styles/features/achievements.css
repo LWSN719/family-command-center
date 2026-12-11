@@ -1,0 +1,133 @@
+/* =========================================================================
+   ACHIEVEMENTS
+   -------------------------------------------------------------------------
+   Badges are medals: a round medallion with a metal ring for the tier.
+   No card around each one; they sit in an open grid.
+
+   data-tier   bronze | silver | gold         (achievement.tier)
+   data-earned true | false                   (achievement.earned)
+
+   <ul class="badge-grid">
+     <li class="achievement" data-tier="silver" data-earned="false">
+       <span class="medal"><Recycle /></span>
+       <p class="achievement-name">Recycling Champion</p>
+       <p class="achievement-desc">Complete 10 recycling missions.</p>
+       <progress class="meter meter-sm" value="7" max="10">7 of 10</progress>
+       <p class="achievement-progress">7 of 10</p>
+     </li>
+   </ul>
+   ========================================================================= */
+
+@layer components {
+  .badge-grid {
+    display: grid;
+    gap: 1.5rem 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  }
+
+  .achievement {
+    --tier: var(--color-silver);
+    --tier-soft: var(--color-silver-soft);
+    --tier-ink: light-dark(#4b565c, #c9d1d5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    text-align: center;
+  }
+  .achievement[data-tier="bronze"] {
+    --tier: var(--color-bronze);
+    --tier-soft: var(--color-bronze-soft);
+    --tier-ink: light-dark(#7a4626, #e8c2a6);
+  }
+  .achievement[data-tier="gold"] {
+    --tier: var(--color-gold);
+    --tier-soft: var(--color-gold-soft);
+    --tier-ink: light-dark(var(--color-marigold-800), var(--color-marigold-200));
+  }
+
+  .medal {
+    display: grid;
+    place-items: center;
+    width: 3.75rem;
+    height: 3.75rem;
+    margin-bottom: 0.5rem;
+    border-radius: 50%;
+    background-color: var(--tier-soft);
+    color: var(--tier-ink);
+    /* Outer metal ring, a hairline gap, then an inner ring. */
+    box-shadow: 0 0 0 3px var(--tier), 0 0 0 5px var(--color-surface), 0 0 0 6px var(--tier);
+  }
+  .medal svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .medal-sm {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-bottom: 0;
+    box-shadow: 0 0 0 2px var(--tier);
+  }
+  .medal-sm svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .achievement-name {
+    font-weight: 650;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .achievement-desc {
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .achievement-date,
+  .achievement-progress {
+    color: var(--color-ink-subtle);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .achievement .meter {
+    max-width: 7rem;
+    margin-top: 0.375rem;
+    --tone-solid: var(--tier);
+  }
+
+  /* Not yet earned: an outlined medal and muted text. */
+  .achievement[data-earned="false"] .medal {
+    background-color: var(--color-sunken);
+    color: var(--color-ink-subtle);
+    box-shadow: 0 0 0 2px var(--color-line-strong);
+    outline: 1px dashed var(--color-line-strong);
+    outline-offset: 3px;
+  }
+  .achievement[data-earned="false"] .achievement-name {
+    color: var(--color-ink-muted);
+  }
+
+  /* Tier label chip: <span class="tier" data-tier="gold">Gold</span> */
+  .tier {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    color: var(--color-ink-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .tier::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background-color: var(--color-silver);
+  }
+  .tier[data-tier="bronze"]::before { background-color: var(--color-bronze); }
+  .tier[data-tier="gold"]::before { background-color: var(--color-gold); }
+}

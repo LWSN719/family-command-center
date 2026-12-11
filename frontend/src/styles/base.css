@@ -1,0 +1,138 @@
+/* =========================================================================
+   BASE
+   -------------------------------------------------------------------------
+   Element defaults: page background, text, headings, links, focus rings.
+   Tailwind's preflight runs first and strips browser styles; this file puts
+   back sensible, on-brand defaults. Anything here can be overridden by a
+   component class or a Tailwind utility.
+   ========================================================================= */
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  /* Dark mode is opt-in per container. Put it on <html> for the whole app,
+     or on a single element (the wall display does this). */
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Containers that switch theme also need to repaint their own text. */
+  [data-theme] {
+    color: var(--color-ink);
+  }
+
+  /* ---------- Headings ------------------------------------------------- */
+  /* Sizes are modest on purpose: hierarchy comes from weight, font and
+     spacing rather than from giant type. */
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.012em;
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.125rem; }
+  h3 { font-size: 1rem; }
+  h4 { font-size: 0.9375rem; }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  small {
+    font-size: 0.8125rem;
+  }
+
+  /* ---------- Links ---------------------------------------------------- */
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  /* Links inside running text are visibly links. */
+  p a,
+  .link {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  p a:hover,
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  /* ---------- Focus ---------------------------------------------------- */
+  /* One consistent, high-visibility ring for keyboard users. Never remove
+     it without providing a replacement. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-marigold-200);
+    color: var(--color-sand-950);
+  }
+
+  /* ---------- Numbers -------------------------------------------------- */
+  /* Times, XP and counts line up in columns. */
+  time,
+  data,
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  code,
+  kbd {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+  }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--color-line);
+  }
+
+  /* Icons (lucide-react renders <svg class="lucide ...">).
+     Tailwind's preflight makes every svg display:block, which pushes an
+     icon onto its own line inside running text. Icons are inline here
+     (flex and grid containers ignore this), sit on the text, and never
+     shrink in flex rows. */
+  svg.lucide {
+    display: inline-block;
+    vertical-align: -0.125em;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Reduced motion ------------------------------------------- */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

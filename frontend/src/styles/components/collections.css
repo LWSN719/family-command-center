@@ -1,0 +1,145 @@
+/* =========================================================================
+   COLLECTIONS: row lists and tables
+   -------------------------------------------------------------------------
+   .row-list   Divided list of rows. The default way to show many things.
+               <ul class="row-list">
+                 <li class="row">
+                   <span class="icon-tile tone-rewards"><Gift /></span>
+                   <div class="row-main">
+                     <p class="row-title">Friday movie pick</p>
+                     <p class="row-meta">Maya · 2 hours ago</p>
+                   </div>
+                   <div class="row-end"><span class="status" data-status="pending">Pending</span></div>
+                 </li>
+               </ul>
+
+   .data-table Real tabular data (the XP ledger, member management). Wrap it
+               in .table-scroll so it scrolls sideways on phones.
+   ========================================================================= */
+
+@layer components {
+  .row-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .row-list > li + li,
+  .row-list > .row + .row {
+    border-top: 1px solid var(--color-line);
+  }
+  /* Inside a panel, rows run edge to edge with matching padding. */
+  .panel > .row-list > .row {
+    padding-inline: 1rem;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.25rem;
+    padding-block: 0.625rem;
+  }
+
+  /* Clickable rows: wrap the row content in an <a> or <button class="row">. */
+  a.row,
+  button.row {
+    width: 100%;
+    text-align: left;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  a.row:hover,
+  button.row:hover {
+    background-color: var(--color-sunken);
+  }
+
+  .row-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row-title {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    margin-top: 0.125rem;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+  .row-meta svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-right: 0.25rem;
+    vertical-align: -0.125em;
+  }
+
+  .row-end {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Data table ----------------------------------------------- */
+  .table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .data-table th {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-line-strong);
+    background-color: var(--color-sunken);
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .data-table td {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+  }
+  .data-table tbody tr:hover td {
+    background-color: var(--color-sunken);
+  }
+  .data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  /* Right-align number columns: <td class="num"> / <th class="num"> */
+  .data-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Key / value list ----------------------------------------- */
+  /* <dl class="details"><dt>Invite code</dt><dd>K7Q-22M</dd></dl> */
+  .details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.5rem 1.5rem;
+    font-size: 0.9375rem;
+  }
+  .details dt {
+    color: var(--color-ink-muted);
+  }
+  .details dd {
+    font-weight: 500;
+  }
+}

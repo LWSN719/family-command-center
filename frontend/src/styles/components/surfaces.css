@@ -1,0 +1,142 @@
+/* =========================================================================
+   SURFACES: sections and panels
+   -------------------------------------------------------------------------
+   Two ways to group content. Use the lightest one that works.
+
+   .section   No box. A header with a rule, content sits on the page.
+              Default choice -- keeps pages from becoming a pile of cards.
+
+   .panel     A bordered white box. Use when content needs to read as one
+              object: a sidebar widget, a form, a list with its own
+              toolbar. Do not nest panels inside panels.
+
+   Both use the same header. Its title gets a short colored underline --
+   like the tab on a binder divider -- taken from the tone class:
+
+     <section class="section tone-missions">
+       <header class="section-head">
+         <h2 class="section-title"><ListChecks /> Today's missions</h2>
+         <span class="section-meta">4 left</span>
+         <div class="section-actions">
+           <a class="btn btn-ghost btn-sm" href="/missions">View all</a>
+         </div>
+       </header>
+       ...content...
+     </section>
+   ========================================================================= */
+
+@layer components {
+  .section {
+    min-width: 0;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: -1px; /* sits on top of the head's rule */
+    padding-bottom: 0.5rem;
+    border-bottom: 3px solid var(--tone-solid);
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .section-title svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--tone-solid);
+  }
+
+  .section-meta {
+    padding-bottom: 0.625rem;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+    padding-bottom: 0.375rem;
+  }
+
+  /* ---------- Panel ---------------------------------------------------- */
+  .panel {
+    min-width: 0;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .panel > .section-head {
+    margin-bottom: 0;
+    padding: 0.75rem 1rem 0;
+  }
+
+  .panel-body {
+    padding: 1rem;
+  }
+
+  .panel-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+
+  /* Tinted panel for a highlighted item (tonight's dinner, a pinned
+     announcement). Takes its color from the tone class. */
+  .panel-tinted {
+    background-color: var(--tone-soft);
+    border-color: var(--tone-line);
+    box-shadow: none;
+  }
+
+  /* ---------- Icon tile ------------------------------------------------ */
+  /* A square icon on a tinted ground, used to label rows and tiles.
+     <span class="icon-tile tone-rewards"><Popcorn /></span> */
+  .icon-tile {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background-color: var(--tone-soft);
+    color: var(--tone-ink);
+  }
+  .icon-tile svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .icon-tile-sm {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--radius-sm);
+  }
+  .icon-tile-sm svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+  .icon-tile-lg {
+    width: 3rem;
+    height: 3rem;
+  }
+  .icon-tile-lg svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}

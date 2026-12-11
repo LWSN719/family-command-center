@@ -1,0 +1,293 @@
+/* =========================================================================
+   MISSIONS
+   -------------------------------------------------------------------------
+   Missions are the heart of the app, so they get the strongest treatment:
+   a single bordered list (not one card per mission), a round check on the
+   left, and a colored rail that shows status at a glance.
+
+   data-status takes the API value directly:
+     assigned | pending_approval | approved | rejected | expired
+   data-overdue="true" when due_at has passed and it is not done.
+
+   <ul class="mission-list">
+     <li class="mission" data-status="assigned">
+       <button class="mission-check" aria-label="Mark done"><Check /></button>
+       <div class="mission-main">
+         <p class="mission-title">Take out the recycling</p>
+         <p class="mission-desc">Blue bin to the curb before 7am.</p>
+         <div class="mission-meta">
+           <span class="member"><span class="avatar avatar-xs" data-color="green">MR</span>Maya</span>
+           <span class="mission-due"><Clock /> Thu 7:00 AM</span>
+           <span class="chip">recycling</span>
+         </div>
+       </div>
+       <div class="mission-end">
+         <data class="xp" value="25">25</data>
+       </div>
+     </li>
+   </ul>
+   ========================================================================= */
+
+@layer components {
+  .mission-list {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+  .mission-list > .mission + .mission {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .mission {
+    --mission-rail: transparent;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.25rem 0.875rem;
+    padding: 0.875rem 1rem;
+    background-color: var(--color-surface);
+    box-shadow: inset 3px 0 0 var(--mission-rail);
+  }
+
+  /* ---------- The check ------------------------------------------------ */
+  /* Works as a <span> (display only) or a <button> (you wire the click). */
+  .mission-check {
+    display: grid;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    margin-top: 0.0625rem;
+    border: 2px solid var(--color-line-strong);
+    border-radius: 50%;
+    background-color: var(--color-surface);
+    color: transparent;
+    transition: border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard);
+  }
+  .mission-check svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    stroke-width: 3;
+  }
+  button.mission-check {
+    cursor: pointer;
+  }
+  button.mission-check:hover {
+    border-color: var(--color-pine-500);
+    color: var(--color-pine-400);
+  }
+  @media (pointer: coarse) {
+    .mission-check {
+      width: 2rem;
+      height: 2rem;
+    }
+  }
+
+  /* ---------- Text ----------------------------------------------------- */
+  .mission-main {
+    min-width: 0;
+  }
+
+  .mission-title {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+
+  .mission-desc {
+    margin-top: 0.125rem;
+    color: var(--color-ink-muted);
+    font-size: 0.875rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .mission-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.875rem;
+    margin-top: 0.5rem;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+  .mission-meta .member {
+    gap: 0.375rem;
+    font-weight: 500;
+    color: var(--color-ink);
+  }
+
+  .mission-due {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .mission-due svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .mission-end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+
+  /* Parent's note when a mission is sent back. */
+  .mission-note {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-md);
+    background-color: light-dark(var(--color-clay-50), color-mix(in oklab, var(--color-clay-500) 14%, transparent));
+    color: light-dark(var(--color-clay-800), var(--color-clay-200));
+    font-size: 0.8125rem;
+  }
+  .mission-note svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    margin-top: 0.125rem;
+    color: var(--color-danger);
+  }
+
+  /* Approve / reject buttons under a pending mission (parent view). */
+  .mission-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  /* ---------- Status treatments ---------------------------------------- */
+  .mission[data-status="pending_approval"] {
+    --mission-rail: var(--color-marigold-400);
+  }
+  .mission[data-status="pending_approval"] .mission-check {
+    border-color: var(--color-marigold-400);
+    border-style: dashed;
+    background-color: light-dark(var(--color-marigold-50), transparent);
+  }
+
+  .mission[data-status="approved"] .mission-check {
+    border-color: light-dark(var(--color-pine-600), var(--color-pine-400));
+    background-color: light-dark(var(--color-pine-600), var(--color-pine-400));
+    color: light-dark(#ffffff, var(--color-pine-950));
+  }
+  .mission[data-status="approved"] .mission-title {
+    color: var(--color-ink-muted);
+  }
+
+  .mission[data-status="rejected"] {
+    --mission-rail: var(--color-clay-500);
+  }
+  .mission[data-status="rejected"] .mission-check {
+    border-color: var(--color-clay-400);
+  }
+
+  .mission[data-status="expired"] {
+    background-color: var(--color-sunken);
+  }
+  .mission[data-status="expired"] .mission-check {
+    border-style: dashed;
+  }
+  .mission[data-status="expired"] .mission-title,
+  .mission[data-status="expired"] .xp {
+    color: var(--color-ink-subtle);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  .mission[data-overdue="true"] .mission-due {
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+
+  /* ---------- Board (parent view) -------------------------------------- */
+  /* Columns by status: To do / Needs review / Done. Missions inside a
+     column are separate cards because they are moved between columns.
+     <div class="mission-board">
+       <section class="board-column" data-status="pending_approval">
+         <header class="board-column-head"><h3>Needs review</h3><span class="board-count">2</span></header>
+         <ul class="board-column-body"><li class="mission mission-card" ...></li></ul>
+       </section>
+     </div> */
+  .mission-board {
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    align-items: start;
+  }
+
+  .board-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 0.75rem;
+    border-radius: var(--radius-lg);
+    background-color: light-dark(var(--color-sand-200), #121815);
+  }
+
+  .board-column-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.125rem 0.25rem;
+  }
+  .board-column-head h3 {
+    font-size: 0.875rem;
+  }
+  .board-column-head::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background-color: var(--color-lake-500);
+  }
+  .board-column[data-status="pending_approval"] .board-column-head::before {
+    background-color: var(--color-marigold-400);
+  }
+  .board-column[data-status="approved"] .board-column-head::before {
+    background-color: var(--color-pine-500);
+  }
+
+  .board-count {
+    margin-left: auto;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .board-column-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .mission-card {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-xs), inset 3px 0 0 var(--mission-rail);
+  }
+
+  /* ---------- Grouped by member ---------------------------------------- */
+  /* Heading above one member's missions: avatar, name, "2 of 5 done". */
+  .mission-group-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.625rem;
+  }
+  .mission-group-head .meter {
+    width: 6rem;
+    margin-left: auto;
+  }
+}
