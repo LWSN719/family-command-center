@@ -105,7 +105,13 @@
   /* Initials on the member's color. data-color takes User.avatar_color.
      <span class="avatar" data-color="green" aria-hidden="true">MR</span>
      Put the member's name in text next to it, or use role="img" with an
-     aria-label when the avatar stands alone. */
+     aria-label when the avatar stands alone.
+
+     avatar_color may also arrive as a hex value ("#4F46E5"; see
+     GET /api/auth/me/ in docs/api-endpoints.md). CSS cannot turn an
+     attribute into a color, so pass a hex through the variable instead:
+       <span class="avatar" style={{ '--avatar-bg': member.avatar_color }}>
+     White initials are used, so pick fairly dark colors for this path. */
   .avatar {
     --avatar-bg: var(--color-lake-600);
     --avatar-ink: #ffffff;

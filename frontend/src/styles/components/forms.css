@@ -166,4 +166,45 @@
     font-size: 0.875rem;
     font-weight: 600;
   }
+
+  /* ---------- Color picker --------------------------------------------- */
+  /* Choosing avatar_color: radio buttons shown as avatar swatches.
+     <fieldset class="color-picker">
+       <legend class="field-label">Your color</legend>
+       <label>
+         <input type="radio" name="color" value="green" class="sr-only" />
+         <span class="avatar" data-color="green" aria-hidden="true">MR</span>
+         <span class="sr-only">Green</span>
+       </label>
+     </fieldset> */
+  .color-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+  }
+  .color-picker legend {
+    width: 100%;
+    margin-bottom: 0.5rem;
+  }
+  .color-picker label {
+    display: inline-grid;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .color-picker .avatar {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 0.8125rem;
+    transition: box-shadow var(--duration-fast) var(--ease-standard);
+  }
+  .color-picker label:hover .avatar {
+    box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-line-strong);
+  }
+  .color-picker label:has(input:checked) .avatar {
+    box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-ink);
+  }
+  .color-picker label:has(input:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 5px;
+  }
 }

@@ -1,0 +1,308 @@
+/* =========================================================================
+   SIGNED-OUT SCREENS: login, register, create or join a household
+   -------------------------------------------------------------------------
+   Used by src/layouts/AuthLayout.jsx. Two panes on large screens: a pine
+   brand panel on the left and the form on the right. On phones the brand
+   shrinks to a strip above the form.
+
+   .auth
+     aside.auth-aside     brand, a short line, and an optional preview
+     main.auth-main
+       .auth-form-wrap    centers and limits the form width
+         .steps           optional: "Account -> Household" progress
+         h1.auth-title
+         p.auth-sub
+         form.form ...
+         p.auth-switch    "New here? Create an account"
+
+   Extra pieces in this file, usable anywhere:
+     .choice      big radio cards (Create a household / Join one)
+     .code-input  the invite code field: large, spaced, uppercase
+     .code-display  showing an invite code with a copy button (settings)
+   ========================================================================= */
+
+@layer components {
+  .auth {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+  }
+
+  /* ---------- Brand panel ---------------------------------------------- */
+  .auth-aside {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem var(--page-pad);
+    background-color: var(--color-sidebar);
+    color: var(--color-sidebar-ink);
+    --color-focus: var(--color-marigold-300);
+  }
+
+  .auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    color: #ffffff;
+  }
+
+  /* The longer content only appears on large screens. */
+  .auth-pitch,
+  .auth-aside-foot {
+    display: none;
+  }
+
+  .auth-pitch {
+    max-width: 26rem;
+  }
+  .auth-pitch h2 {
+    color: #ffffff;
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+  .auth-pitch p {
+    margin-top: 0.75rem;
+    color: var(--color-sidebar-muted);
+    font-size: 1rem;
+  }
+
+  /* A short list of what the app holds, each with an icon. */
+  .auth-features {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+  }
+  .auth-features li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--color-sidebar-ink);
+    font-size: 0.9375rem;
+  }
+  .auth-features svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--color-marigold-300);
+  }
+
+  .auth-aside-foot {
+    color: var(--color-sidebar-muted);
+    font-size: 0.8125rem;
+  }
+
+  /* ---------- Form side ------------------------------------------------ */
+  .auth-main {
+    flex: 1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem var(--page-pad) 3rem;
+  }
+
+  .auth-form-wrap {
+    width: 100%;
+    max-width: 26rem;
+  }
+
+  .auth-title {
+    font-size: 1.5rem;
+  }
+
+  .auth-sub {
+    margin-top: 0.375rem;
+    margin-bottom: 1.5rem;
+    color: var(--color-ink-muted);
+    font-size: 0.9375rem;
+  }
+
+  .auth-switch {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-ink-muted);
+    font-size: 0.875rem;
+    text-align: center;
+  }
+
+  /* Label row with a link on the right ("Forgot password?"). */
+  .field-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .field-label-row a {
+    color: var(--color-link);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  /* ---------- Steps ---------------------------------------------------- */
+  /* <ol class="steps">
+       <li data-state="done">Account</li>
+       <li aria-current="step">Household</li>
+     </ol> */
+  .steps {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    counter-reset: step;
+  }
+  .steps li {
+    counter-increment: step;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.375rem;
+    color: var(--color-ink-subtle);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .steps li::before {
+    content: "";
+    height: 3px;
+    border-radius: var(--radius-xs);
+    background-color: var(--color-line-strong);
+  }
+  .steps li[data-state="done"],
+  .steps li[aria-current="step"] {
+    color: var(--color-ink);
+  }
+  .steps li[data-state="done"]::before {
+    background-color: var(--color-pine-500);
+  }
+  .steps li[aria-current="step"]::before {
+    background-color: var(--color-marigold-400);
+  }
+
+  /* ---------- Choice cards --------------------------------------------- */
+  /* Radio buttons presented as large options. The real <input> stays in
+     the card, so keyboard and screen readers work without extra code.
+     <div class="choices" role="radiogroup">
+       <label class="choice">
+         <input type="radio" name="path" value="create" />
+         <span class="icon-tile tone-missions"><House /></span>
+         <span class="choice-text">
+           <span class="choice-title">Create a household</span>
+           <span class="choice-desc">You'll be its first parent.</span>
+         </span>
+       </label>
+     </div> */
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-standard);
+  }
+  .choice:hover {
+    border-color: var(--color-sand-500);
+  }
+  .choice input {
+    order: 3;
+    margin: 0.5rem 0 0 auto;
+  }
+  .choice:has(input:checked) {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+    background-color: light-dark(var(--color-pine-50), color-mix(in oklab, var(--color-pine-500) 10%, var(--color-surface)));
+  }
+  .choice:has(input:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .choice-title {
+    font-weight: 650;
+  }
+  .choice-desc {
+    color: var(--color-ink-muted);
+    font-size: 0.875rem;
+  }
+
+  /* ---------- Invite code ---------------------------------------------- */
+  /* Codes look like FCC-7K2P and are read aloud between family members,
+     so the field is large, spaced and uppercase.
+     <input class="input code-input" autocomplete="off" spellcheck="false" /> */
+  .code-input {
+    height: 3.25rem;
+    font-family: var(--font-mono);
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .code-input::placeholder {
+    letter-spacing: 0.18em;
+  }
+
+  /* Showing a code, e.g. on the household settings page.
+     <div class="code-display">
+       <code>FCC-7K2P</code>
+       <button class="btn btn-ghost btn-icon btn-sm" aria-label="Copy code"><Copy /></button>
+     </div> */
+  .code-display {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+    border: 1px dashed var(--color-line-strong);
+    border-radius: var(--radius-md);
+    background-color: var(--color-sunken);
+  }
+  .code-display code {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+  }
+
+  /* ---------- Large screens: two panes --------------------------------- */
+  @media (width >= 64rem) {
+    .auth {
+      display: grid;
+      grid-template-columns: minmax(24rem, 5fr) 7fr;
+    }
+
+    .auth-aside {
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 2rem;
+      padding: 2.5rem 3rem;
+    }
+
+    .auth-pitch,
+    .auth-aside-foot {
+      display: block;
+    }
+
+    .auth-main {
+      align-items: center;
+      padding: 3rem;
+    }
+  }
+}

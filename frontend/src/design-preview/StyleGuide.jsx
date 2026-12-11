@@ -25,7 +25,9 @@ import {
   Trophy,
   X,
   CookingPot,
+  Copy,
   Inbox,
+  PanelTop,
   Palette,
   Type,
 } from 'lucide-react'
@@ -83,6 +85,8 @@ export default function StyleGuide() {
         </div>
         <div className="page-actions">
           <a className="btn btn-secondary" href="/preview/dashboard.html">Dashboard preview</a>
+          <a className="btn btn-secondary" href="/preview/child.html">Child dashboard</a>
+          <a className="btn btn-secondary" href="/preview/login.html">Sign-in screens</a>
           <a className="btn btn-secondary" href="/preview/display.html">Wall display preview</a>
         </div>
       </header>
@@ -173,6 +177,35 @@ export default function StyleGuide() {
               <button aria-pressed="false">Week</button>
               <button aria-pressed="false">Month</button>
             </div>
+          </div>
+        </Block>
+
+        {/* ------------------------------------------------ Tabs */}
+        <Block id="tabs" title="Tabs, invite codes, color picker" icon={PanelTop}>
+          <div className="stack" style={{ gap: '1.25rem' }}>
+            <nav className="tabs tone-missions max-w-2xl" aria-label="Missions">
+              <a href="#tabs" aria-current="page">Today <span className="tab-count">4</span></a>
+              <a href="#tabs">This week</a>
+              <a href="#tabs">Up for grabs <span className="tab-count">2</span></a>
+              <a href="#tabs">Needs review</a>
+            </nav>
+            <div>
+              <Label>Invite code (household settings)</Label>
+              <div className="code-display">
+                <code>FCC-7K2P</code>
+                <button className="btn btn-ghost btn-icon btn-sm" type="button" aria-label="Copy code"><Copy /></button>
+              </div>
+            </div>
+            <fieldset className="color-picker">
+              <legend className="field-label">Your color</legend>
+              {['blue', 'green', 'teal', 'orange', 'red', 'pink', 'purple', 'yellow'].map((c) => (
+                <label key={c}>
+                  <input type="radio" name="sg-color" value={c} className="sr-only" defaultChecked={c === 'green'} />
+                  <span className="avatar" data-color={c} aria-hidden="true">MR</span>
+                  <span className="sr-only">{c}</span>
+                </label>
+              ))}
+            </fieldset>
           </div>
         </Block>
 

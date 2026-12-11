@@ -1,0 +1,82 @@
+/* =========================================================================
+   TABS
+   -------------------------------------------------------------------------
+   Switches between views inside one page: Missions -> Today / This week /
+   Up for grabs. The active tab gets the same binder-tab underline as
+   section titles, in the tone's color.
+
+   As links (each view has its own URL -- the simplest with React Router,
+   where <NavLink> sets aria-current for you):
+     <nav class="tabs tone-missions" aria-label="Missions">
+       <a href="/missions" aria-current="page">Today <span class="tab-count">3</span></a>
+       <a href="/missions/week">This week</a>
+     </nav>
+
+   As real ARIA tabs (views on the same URL):
+     <div class="tabs" role="tablist">
+       <button role="tab" aria-selected="true">Today</button>
+       <button role="tab" aria-selected="false">This week</button>
+     </div>
+
+   For a compact pill-style switch, use .segmented (buttons.css) instead.
+   ========================================================================= */
+
+@layer components {
+  .tabs {
+    display: flex;
+    gap: 1.25rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+    overflow-x: auto;
+    scrollbar-width: none; /* scrolls sideways on phones, no visible bar */
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs > a,
+  .tabs > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    flex-shrink: 0;
+    margin-bottom: -1px;
+    padding: 0.5rem 0.125rem 0.625rem;
+    border-bottom: 3px solid transparent;
+    color: var(--color-ink-muted);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard);
+  }
+  .tabs > a svg,
+  .tabs > button svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .tabs > :hover {
+    color: var(--color-ink);
+    border-bottom-color: var(--color-line-strong);
+  }
+  .tabs > [aria-current="page"],
+  .tabs > .active,
+  .tabs > [aria-selected="true"] {
+    color: var(--color-ink);
+    border-bottom-color: var(--tone-solid);
+  }
+
+  .tab-count {
+    min-width: 1.25rem;
+    padding: 0 0.3125rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--tone-soft);
+    color: var(--tone-ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+}

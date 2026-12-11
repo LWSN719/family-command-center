@@ -11,6 +11,8 @@ the named classes below, Tailwind utilities, or both on the same element.
 | `http://localhost:5173/preview/` | Style guide: every token and component |
 | `http://localhost:5173/preview/dashboard.html` | A parent's dashboard, composed from the system |
 | `http://localhost:5173/preview/display.html` | The wall-mounted display, evening theme |
+| `http://localhost:5173/preview/child.html` | A child's dashboard (Maya, 11) |
+| `http://localhost:5173/preview/login.html` | Sign in (also `register.html`, `onboarding.html`) |
 
 The previews live in `src/design-preview/` and `preview/*.html`. They are
 development-only (`npm run build` builds just `index.html`), contain only
@@ -56,10 +58,12 @@ src/styles/
   tokens.css               Colors, fonts, radii, shadows, tones   <- start here
   base.css                 Element defaults: body, headings, links, focus
   layout.css               Sidebar, top bar, mobile tab bar, page, grids
+  auth.css                 Signed-out screens, choice cards, invite codes
   display.css              Wall-mounted display mode
   components/
     buttons.css            .btn and variants, .segmented
-    forms.css              .field, .input, .check, .fieldset
+    tabs.css               .tabs (in-page view switching)
+    forms.css              .field, .input, .check, .fieldset, .color-picker
     surfaces.css           .section, .panel, .icon-tile
     indicators.css         .chip, .status, .avatar, .xp, .level, .meter
     collections.css        .row-list, .data-table, .details
@@ -74,7 +78,8 @@ src/styles/
     lists.css              .checklist, .check-item
     activity.css           .activity timeline
     weather.css            .weather, .forecast, .holiday-next
-src/layouts/AppShell.jsx   The app frame (presentational)
+src/layouts/AppShell.jsx   The signed-in app frame (presentational)
+src/layouts/AuthLayout.jsx The signed-out frame (presentational)
 src/components/BrandMark.jsx  The logo
 ```
 
@@ -102,7 +107,7 @@ class:
 | Attribute | Where | Values (from the API) |
 | --- | --- | --- |
 | `data-status` | `.mission`, `.status`, `.board-column` | `assigned` `pending_approval` `approved` `rejected` `expired` / `pending` `fulfilled` `denied` |
-| `data-color` | `.avatar` | `User.avatar_color`: `blue` `green` `teal` `orange` `red` `pink` `purple` `brown` `gray` `yellow` |
+| `data-color` | `.avatar` | `User.avatar_color`: `blue` `green` `teal` `orange` `red` `pink` `purple` `brown` `gray` `yellow` (hex values: see below) |
 | `data-color` | `.note` | `Note.color`: `yellow` `green` `blue` `pink` `orange` `gray` (blank = plain) |
 | `data-tier` | `.achievement`, `.tier` | `bronze` `silver` `gold` |
 | `data-earned` | `.achievement` | `achievement.earned` |
@@ -118,6 +123,13 @@ exactly what the CSS matches, so `data-earned={a.earned}` just works.
 Some states are worked out by your code, not sent by the API:
 `data-overdue="true"` on a mission, `data-today="true"` on a calendar day,
 `data-past` / `data-now` on agenda items, `data-all-day` on events.
+
+**Avatar colors may be hex.** The model defaults to names like `"blue"`, but
+the API docs also show `"#4F46E5"`. A data attribute can't carry a color, so
+for a hex value set the variable directly:
+`<span className="avatar" style={{ '--avatar-bg': member.avatar_color }}>`.
+Deciding which form to use is a two-line check in your component (or
+settle on named colors in the backend).
 
 **Event colors** come from the API as hex values. Pass them as a CSS variable
 and the tint, bar and hover are derived from it:
@@ -225,6 +237,22 @@ rhythm), `.layout-split` (main column + side column on large screens),
 On touch screens (`pointer: coarse`) buttons, inputs and mission checks grow
 to about 44px automatically.
 
+### Signed-out screens
+
+`AuthLayout` wraps login, register and onboarding: a pine brand panel beside
+the form on large screens, a slim brand strip above it on phones. Inside it
+use the normal form classes plus `.auth-title`, `.auth-sub`, `.auth-switch`,
+`.steps` (Account -> Household progress), `.choices` / `.choice` (Create or
+Join as big radio cards) and `.code-input` for the `FCC-7K2P` invite code.
+See `src/design-preview/AuthPreview.jsx`.
+
+### Tabs inside a page
+
+`.tabs` switches views within a page and underlines the active tab in the
+tone's color. Use links with `aria-current="page"` (or React Router's
+`NavLink`) when each view has a URL, or `role="tab"` buttons with
+`aria-selected` when it does not. For small filters, `.segmented` is lighter.
+
 ### React Router
 
 The shell uses plain `<a href>` links so it works before routing exists. When
@@ -278,7 +306,8 @@ For an icon named by the API, map names to components (see
 - For invalid fields, set `aria-invalid="true"` and show a `.field-error`.
 - Reduced-motion preferences are respected globally.
 - The previews pass an automated WCAG 2 AA audit (axe-core) in light and
-  dark mode at desktop, mobile and wall-display sizes.
+  dark mode at desktop, mobile and wall-display sizes, including the
+  signed-out screens and the child dashboard.
 
 ## Fonts
 

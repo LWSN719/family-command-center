@@ -26,6 +26,7 @@
 
 /* 4. Generic components, usable on any page */
 @import "./styles/components/buttons.css";
+@import "./styles/components/tabs.css";
 @import "./styles/components/forms.css";
 @import "./styles/components/surfaces.css";
 @import "./styles/components/indicators.css";
@@ -43,5 +44,8 @@
 @import "./styles/features/activity.css";
 @import "./styles/features/weather.css";
 
-/* 6. Wall-mounted display mode */
+/* 6. Whole-screen layouts. Last, because they adjust components above.
+      auth.css: login, register, create or join a household
+      display.css: wall-mounted display mode */
+@import "./styles/auth.css";
 @import "./styles/display.css";
