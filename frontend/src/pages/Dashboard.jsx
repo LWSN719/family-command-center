@@ -1,8 +1,19 @@
 import { useEffect, useState } from "react";
-import { KeyRound, ListChecks, LogOut, Users } from "lucide-react";
+import {
+    CalendarDays,
+    CloudSun,
+    KeyRound,
+    ListChecks,
+    LogOut,
+    Users,
+} from "lucide-react";
 
 import AppShell from "../layouts/AppShell.jsx";
 import { useAuth } from "../context/AuthContext";
+import LocationSearch from "../components/LocationSearch";
+import WeatherWidget from "../components/WeatherWidget";
+import HolidayWidget from "../components/HolidayWidget";
+
 import {
     getHousehold,
     getMembers,
@@ -18,9 +29,11 @@ function listOf(data) {
 function initialsFor(person) {
     const first = person.first_name?.trim();
     const last = person.last_name?.trim();
+
     if (first || last) {
         return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase();
     }
+
     return person.username.slice(0, 2).toUpperCase();
 }
 
@@ -29,6 +42,7 @@ function displayName(person) {
         .filter(Boolean)
         .join(" ")
         .trim();
+
     return full || person.username;
 }
 
@@ -44,11 +58,13 @@ export default function Dashboard() {
     const [household, setHousehold] = useState(null);
     const [members, setMembers] = useState([]);
     const [xp, setXp] = useState(null);
+    const [weatherRefresh, setWeatherRefresh] = useState(0);
 
     const householdId = user.household?.id;
 
     useEffect(() => {
         if (!householdId) return;
+
         let cancelled = false;
 
         const load = async () => {
@@ -60,18 +76,22 @@ export default function Dashboard() {
                 ]);
 
             if (cancelled) return;
+
             if (householdResult.status === "fulfilled") {
                 setHousehold(householdResult.value);
             }
+
             if (membersResult.status === "fulfilled") {
                 setMembers(listOf(membersResult.value));
             }
+
             if (xpResult.status === "fulfilled") {
                 setXp(xpResult.value);
             }
         };
 
         load();
+
         return () => {
             cancelled = true;
         };
@@ -110,6 +130,7 @@ export default function Dashboard() {
                         {greeting(new Date().getHours())},{" "}
                         {user.first_name || user.username}
                     </h1>
+
                     <p className="page-subtitle">
                         {user.household.name}
                         {household?.member_count
@@ -131,6 +152,7 @@ export default function Dashboard() {
                                 <ListChecks /> Today&apos;s missions
                             </h2>
                         </header>
+
                         <div className="empty">
                             <ListChecks />
                             <p>No missions yet.</p>
@@ -146,6 +168,7 @@ export default function Dashboard() {
                             <h2 className="section-title">
                                 <Users /> Household
                             </h2>
+
                             <span className="section-meta">
                                 {members.length
                                     ? `${members.length} ${
@@ -168,16 +191,19 @@ export default function Dashboard() {
                                         >
                                             {initialsFor(member)}
                                         </span>
+
                                         <div className="row-main">
                                             <p className="row-title">
                                                 {member.display_name ??
                                                     displayName(member)}
                                             </p>
+
                                             <p className="row-meta">
                                                 {ROLE_LABEL[member.role] ??
                                                     member.role}
                                             </p>
                                         </div>
+
                                         <div className="row-end">
                                             {member.level != null && (
                                                 <span className="level">
@@ -198,9 +224,39 @@ export default function Dashboard() {
                 </div>
 
                 <div className="stack">
+                    <section className="section tone-neutral">
+                        <header className="section-head">
+                            <h2 className="section-title">
+                                <CloudSun /> Local Weather
+                            </h2>
+                        </header>
+
+                        <WeatherWidget refreshKey={weatherRefresh} />
+
+                        {user.role === "parent" && householdId && (
+                            <LocationSearch
+                                householdId={householdId}
+                                onLocationSaved={() =>
+                                    setWeatherRefresh((prev) => prev + 1)
+                                }
+                            />
+                        )}
+                    </section>
+
+                    <section className="section tone-neutral">
+                        <header className="section-head">
+                            <h2 className="section-title">
+                                <CalendarDays /> Upcoming Holidays
+                            </h2>
+                        </header>
+
+                        <HolidayWidget refreshKey={weatherRefresh} />
+                    </section>
+
                     <section className="wallet">
                         <div className="wallet-balance">
                             <p className="wallet-label">Spendable</p>
+
                             <data
                                 className="xp xp-lg"
                                 value={xp?.xp_balance ?? user.xp_balance}
@@ -208,11 +264,13 @@ export default function Dashboard() {
                                 {xp?.xp_balance ?? user.xp_balance}
                             </data>
                         </div>
+
                         <div className="wallet-level">
                             <div className="meter-label">
                                 <span className="level">
                                     Lv {xp?.level ?? user.level}
                                 </span>
+
                                 {xp && (
                                     <span>
                                         {xp.xp_into_level} / {xp.xp_for_next_level}{" "}
@@ -220,6 +278,7 @@ export default function Dashboard() {
                                     </span>
                                 )}
                             </div>
+
                             {xp && (
                                 <progress
                                     className="meter meter-xp"
@@ -239,9 +298,11 @@ export default function Dashboard() {
                                     <KeyRound /> Invite code
                                 </h2>
                             </header>
+
                             <p className="text-sm text-ink-muted">
                                 Share this so family can join the household.
                             </p>
+
                             <div className="code-display">
                                 <code>{household.invite_code}</code>
                             </div>
