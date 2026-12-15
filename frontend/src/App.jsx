@@ -1,44 +1,76 @@
-/*
- * Scaffolding placeholder -- replace this with your own application.
- *
- * It exists only to prove the toolchain works: React renders, Tailwind
- * classes apply, and the API base URL is read from the environment. It does
- * no routing, no data fetching and no authentication by design.
- *
- * When you start building, delete this file and mount your router here.
- */
+import { Routes, Route, Navigate } from "react-router-dom";
+import Login from "./pages/Login";
+import { useAuth } from "./context/AuthContext";
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '(not set)'
+// Wraps any page that requires a logged-in user. While the saved token is
+// being checked we render nothing but the loading state, so a refresh can't
+// bounce an authenticated user to the login page.
+function ProtectedRoute({ children }) {
+    const { isAuthenticated, loading } = useAuth();
+
+    if (loading) {
+        return <p>Loading...</p>;
+    }
+
+    if (!isAuthenticated) {
+        return <Navigate to="/login" replace />;
+    }
+
+    return children;
+}
+
+function Dashboard() {
+    const { user, logout } = useAuth();
+
+    return (
+        <div>
+            <h1>Family Command Center</h1>
+            <h2>Welcome, {user.username}!</h2>
+            <button onClick={logout}>Logout</button>
+        </div>
+    );
+}
 
 export default function App() {
-  return (
-    <main className="min-h-screen bg-slate-50 p-8 font-sans text-slate-800">
-      <div className="mx-auto max-w-xl rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-semibold text-slate-900">
-          Family Command Center
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Frontend scaffolding. Nothing here is part of the application.
-        </p>
+    const { isAuthenticated, loading } = useAuth();
 
-        <ul className="mt-5 space-y-1.5 text-sm">
-          <li>React is rendering this component.</li>
-          <li>
-            Tailwind is working if this box is white on grey with rounded
-            corners.
-          </li>
-          <li>
-            API base URL:{' '}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs">
-              {apiBaseUrl}
-            </code>
-          </li>
-        </ul>
+    if (loading) {
+        return <p>Loading...</p>;
+    }
 
-        <p className="mt-5 border-t border-slate-200 pt-4 text-xs text-slate-500">
-          Replace <code className="font-mono">src/App.jsx</code> to begin.
-        </p>
-      </div>
-    </main>
-  )
+    return (
+        <Routes>
+            <Route
+                path="/"
+                element={
+                    <Navigate
+                        to={isAuthenticated ? "/dashboard" : "/login"}
+                        replace
+                    />
+                }
+            />
+
+            <Route
+                path="/login"
+                element={
+                    isAuthenticated ? (
+                        <Navigate to="/dashboard" replace />
+                    ) : (
+                        <Login />
+                    )
+                }
+            />
+
+            <Route
+                path="/dashboard"
+                element={
+                    <ProtectedRoute>
+                        <Dashboard />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+    );
 }
