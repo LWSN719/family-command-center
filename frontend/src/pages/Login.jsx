@@ -18,11 +18,8 @@ export default function Login() {
 
         try {
             await login({ username, password });
-            // replace, so the back button does not return to the login form.
             navigate("/dashboard", { replace: true });
         } catch (err) {
-            // The backend sends { detail: "Invalid username or password." }
-            // on a bad login; fall back to a generic message otherwise.
             setError(
                 err.response?.data?.detail ?? "Login failed. Please try again."
             );

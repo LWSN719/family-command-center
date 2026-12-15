@@ -11,7 +11,6 @@ export default defineConfig({
     // inside the Docker container. Harmless when running on the host.
     host: true,
 
-    // Forward /api/* to Django so the browser only ever talks to one origin.
     proxy: {
       "/api": {
         target: "http://127.0.0.1:8000",
