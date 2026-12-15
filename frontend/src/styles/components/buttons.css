@@ -143,7 +143,7 @@
     padding: 0.1875rem;
     gap: 0.125rem;
     border-radius: var(--radius-md);
-    background-color: light-dark(var(--color-sand-200), #0c110f);
+    background-color: var(--color-track);
   }
   .segmented > button,
   .segmented > a {

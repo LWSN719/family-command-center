@@ -1,6 +1,9 @@
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { LogIn } from "lucide-react";
+
+import AuthLayout from "../layouts/AuthLayout.jsx";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
 
 export default function Login() {
     const { login } = useAuth();
@@ -29,35 +32,65 @@ export default function Login() {
     };
 
     return (
-        <div>
-            <h1>Family Command Center</h1>
-            <h2>Welcome Back</h2>
+        <AuthLayout>
+            <h1 className="auth-title">Welcome back</h1>
+            <p className="auth-sub">
+                Sign in to see today&apos;s missions and plans.
+            </p>
 
-            {error && <p role="alert">{error}</p>}
+            {error && (
+                <div className="notice tone-danger" role="alert">
+                    <p>{error}</p>
+                </div>
+            )}
 
-            <form onSubmit={handleSubmit}>
-                <label htmlFor="username">Username</label>
-                <input
-                    id="username"
-                    type="text"
-                    value={username}
-                    onChange={(event) => setUsername(event.target.value)}
-                    required
-                />
+            <form className="form" onSubmit={handleSubmit}>
+                <div className="field">
+                    <label className="field-label" htmlFor="login-username">
+                        Username
+                    </label>
+                    <input
+                        className="input"
+                        id="login-username"
+                        autoComplete="username"
+                        value={username}
+                        onChange={(event) => setUsername(event.target.value)}
+                        aria-invalid={error ? "true" : undefined}
+                        required
+                    />
+                </div>
 
-                <label htmlFor="password">Password</label>
-                <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                />
+                <div className="field">
+                    <label className="field-label" htmlFor="login-password">
+                        Password
+                    </label>
+                    <input
+                        className="input"
+                        id="login-password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        aria-invalid={error ? "true" : undefined}
+                        required
+                    />
+                </div>
 
-                <button type="submit" disabled={loading}>
-                    {loading ? "Logging in..." : "Login"}
+                <button
+                    className="btn btn-primary btn-lg btn-block"
+                    type="submit"
+                    disabled={loading}
+                >
+                    <LogIn /> {loading ? "Signing in…" : "Sign in"}
                 </button>
             </form>
-        </div>
+
+            <p className="auth-switch">
+                New here?{" "}
+                <Link className="link" to="/register">
+                    Create an account
+                </Link>
+            </p>
+        </AuthLayout>
     );
 }

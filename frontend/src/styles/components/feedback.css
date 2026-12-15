@@ -122,6 +122,6 @@
     display: block;
     height: 0.875rem;
     border-radius: var(--radius-sm);
-    background-color: light-dark(var(--color-sand-200), #222b27);
+    background-color: var(--color-neutral-soft);
   }
 }

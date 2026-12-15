@@ -18,7 +18,10 @@
 /* 1. Design tokens: colors, fonts, radii, shadows, tones */
 @import "./styles/tokens.css";
 
-/* 2. Element defaults: body, headings, links, focus */
+/* 2. Runtime theme layer: where a generated theme is applied */
+@import "./styles/theme.css";
+
+/* 3. Element defaults: body, headings, links, focus */
 @import "./styles/base.css";
 
 /* 3. App frame: sidebar, top bar, tab bar, page */

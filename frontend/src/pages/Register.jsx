@@ -1,6 +1,11 @@
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { UserPlus } from "lucide-react";
+
+import AuthLayout from "../layouts/AuthLayout.jsx";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate, Link } from "react-router-dom";
+
+const FIELDS = ["username", "email", "password", "first_name", "last_name"];
 
 export default function Register() {
     const { register } = useAuth();
@@ -14,7 +19,7 @@ export default function Register() {
         last_name: "",
     });
 
-    const [error, setError] = useState("");
+    const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
 
     const handleChange = (event) => {
@@ -24,9 +29,16 @@ export default function Register() {
         });
     };
 
+    const fieldError = (name) => {
+        const message = errors[name];
+        return Array.isArray(message) ? message[0] : message;
+    };
+
+    const generalError = fieldError("detail") ?? fieldError("non_field_errors");
+
     const handleSubmit = async (event) => {
         event.preventDefault();
-        setError("");
+        setErrors({});
         setLoading(true);
 
         try {
@@ -34,13 +46,10 @@ export default function Register() {
             navigate("/dashboard", { replace: true });
         } catch (err) {
             const data = err.response?.data;
-            const fieldError =
+            setErrors(
                 data && typeof data === "object"
-                    ? Object.values(data).flat()[0]
-                    : null;
-
-            setError(
-                fieldError ?? "Registration failed. Please check your information."
+                    ? data
+                    : { detail: "Registration failed. Please try again." }
             );
         } finally {
             setLoading(false);
@@ -48,64 +57,147 @@ export default function Register() {
     };
 
     return (
-        <div>
-            <h1>Family Command Center</h1>
-            <h2>Create an Account</h2>
+        <AuthLayout>
+            <ol className="steps">
+                <li aria-current="step">Your account</li>
+                <li>Your household</li>
+            </ol>
 
-            {error && <p role="alert">{error}</p>}
+            <h1 className="auth-title">Create your account</h1>
+            <p className="auth-sub">
+                Parents usually start here. Kids&apos; accounts can be added
+                later.
+            </p>
 
-            <form onSubmit={handleSubmit}>
-                <label htmlFor="first_name">First Name</label>
-                <input
-                    id="first_name"
-                    name="first_name"
-                    value={formData.first_name}
-                    onChange={handleChange}
-                />
+            {generalError && (
+                <div className="notice tone-danger" role="alert">
+                    <p>{generalError}</p>
+                </div>
+            )}
 
-                <label htmlFor="last_name">Last Name</label>
-                <input
-                    id="last_name"
-                    name="last_name"
-                    value={formData.last_name}
-                    onChange={handleChange}
-                />
+            <form className="form" onSubmit={handleSubmit}>
+                <div className="form-row">
+                    <div className="field">
+                        <label className="field-label" htmlFor="reg-first">
+                            First name <span className="optional">optional</span>
+                        </label>
+                        <input
+                            className="input"
+                            id="reg-first"
+                            name="first_name"
+                            autoComplete="given-name"
+                            value={formData.first_name}
+                            onChange={handleChange}
+                        />
+                    </div>
 
-                <label htmlFor="username">Username</label>
-                <input
-                    id="username"
-                    name="username"
-                    value={formData.username}
-                    onChange={handleChange}
-                    required
-                />
+                    <div className="field">
+                        <label className="field-label" htmlFor="reg-last">
+                            Last name <span className="optional">optional</span>
+                        </label>
+                        <input
+                            className="input"
+                            id="reg-last"
+                            name="last_name"
+                            autoComplete="family-name"
+                            value={formData.last_name}
+                            onChange={handleChange}
+                        />
+                    </div>
+                </div>
 
-                <label htmlFor="email">Email</label>
-                <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required
-                />
+                <div className="field">
+                    <label className="field-label" htmlFor="reg-username">
+                        Username
+                    </label>
+                    <input
+                        className="input"
+                        id="reg-username"
+                        name="username"
+                        autoComplete="username"
+                        value={formData.username}
+                        onChange={handleChange}
+                        aria-invalid={fieldError("username") ? "true" : undefined}
+                        aria-describedby={
+                            fieldError("username") ? "reg-username-error" : undefined
+                        }
+                        required
+                    />
+                    {fieldError("username") && (
+                        <p className="field-error" id="reg-username-error">
+                            {fieldError("username")}
+                        </p>
+                    )}
+                </div>
 
-                <label htmlFor="password">Password</label>
-                <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
-                />
+                <div className="field">
+                    <label className="field-label" htmlFor="reg-email">
+                        Email
+                    </label>
+                    <input
+                        className="input"
+                        id="reg-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        aria-invalid={fieldError("email") ? "true" : undefined}
+                        aria-describedby={
+                            fieldError("email") ? "reg-email-error" : undefined
+                        }
+                        required
+                    />
+                    {fieldError("email") && (
+                        <p className="field-error" id="reg-email-error">
+                            {fieldError("email")}
+                        </p>
+                    )}
+                </div>
 
-                <button type="submit" disabled={loading}>
-                    {loading ? "Creating account..." : "Register"}
+                <div className="field">
+                    <label className="field-label" htmlFor="reg-password">
+                        Password
+                    </label>
+                    <input
+                        className="input"
+                        id="reg-password"
+                        name="password"
+                        type="password"
+                        autoComplete="new-password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        aria-invalid={fieldError("password") ? "true" : undefined}
+                        aria-describedby="reg-password-hint"
+                        required
+                    />
+                    {fieldError("password") ? (
+                        <p className="field-error" id="reg-password-hint">
+                            {fieldError("password")}
+                        </p>
+                    ) : (
+                        <p className="field-hint" id="reg-password-hint">
+                            At least 8 characters, not just numbers.
+                        </p>
+                    )}
+                </div>
+
+                <button
+                    className="btn btn-primary btn-lg btn-block"
+                    type="submit"
+                    disabled={loading}
+                >
+                    <UserPlus />{" "}
+                    {loading ? "Creating account…" : "Create account"}
                 </button>
             </form>
 
-            <Link to="/login">Already have an account? Log in</Link>
-        </div>
+            <p className="auth-switch">
+                Already have an account?{" "}
+                <Link className="link" to="/login">
+                    Sign in
+                </Link>
+            </p>
+        </AuthLayout>
     );
 }

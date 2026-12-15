@@ -105,18 +105,26 @@
 
   /* ---------- Semantic colors (light, dark) --------------------------- */
   /* Page and containers */
-  --color-canvas: light-dark(var(--color-sand-100), #0f1513);
-  --color-surface: light-dark(#ffffff, #161d1a);
-  --color-sunken: light-dark(var(--color-sand-50), #121815);
-  --color-raised: light-dark(#ffffff, #1d2622);
-  --color-line: light-dark(#e3ddd2, #27312d);
-  --color-line-strong: light-dark(#cec6b7, #39453f);
+  --color-canvas: light-dark(var(--color-sand-100), #0d1117);
+  /* The base that tone tints are mixed into. One lever for a theme. */
+  --color-tint-base: #151b24;
+  --color-surface: light-dark(#ffffff, var(--color-tint-base));
+  --color-sunken: light-dark(var(--color-sand-50), #10151c);
+  --color-raised: light-dark(#ffffff, #1a212b);
+  --color-line: light-dark(#e3ddd2, #252d39);
+  --color-line-strong: light-dark(#cec6b7, #37414f);
+
+  /* Neutral fills reused by chips, meters, skeletons and inert states, and
+     the recessed track behind segmented controls and board columns. */
+  --color-neutral-soft: light-dark(var(--color-sand-200), #222a35);
+  --color-neutral-line: light-dark(var(--color-sand-300), #333c4a);
+  --color-track: light-dark(var(--color-sand-200), #0e131a);
 
   /* Text. "ink" is a pine-tinted near-black, warmer than pure gray. */
-  --color-ink: light-dark(#1c2321, #e6ece8);
-  --color-ink-muted: light-dark(#565e5a, #a7b3ad);
-  --color-ink-subtle: light-dark(#676e6a, #8a9690);
-  --color-ink-inverse: light-dark(#ffffff, #0f1513);
+  --color-ink: light-dark(#1c2321, #e6eaf0);
+  --color-ink-muted: light-dark(#565e5a, #a4aebc);
+  --color-ink-subtle: light-dark(#676e6a, #8893a3);
+  --color-ink-inverse: light-dark(#ffffff, #0d1117);
 
   /* Actions and focus */
   --color-primary: light-dark(var(--color-pine-700), var(--color-pine-500));
@@ -127,9 +135,9 @@
   --color-danger: light-dark(var(--color-clay-600), var(--color-clay-400));
 
   /* Sidebar: the "command panel". Deep pine in both themes. */
-  --color-sidebar: light-dark(var(--color-pine-900), #0b1210);
-  --color-sidebar-ink: #e4eee8;
-  --color-sidebar-muted: #a9c2b7;
+  --color-sidebar: light-dark(var(--color-pine-900), #090d13);
+  --color-sidebar-ink: #e4e9f0;
+  --color-sidebar-muted: #9fadbf;
   --color-sidebar-line: rgb(255 255 255 / 0.09);
   --color-sidebar-hover: rgb(255 255 255 / 0.06);
   --color-sidebar-active: rgb(255 255 255 / 0.11);
@@ -215,9 +223,9 @@
   .tone-neutral {
     --tone-solid: light-dark(var(--color-sand-800), var(--color-sand-300));
     --tone-on: light-dark(#ffffff, var(--color-sand-950));
-    --tone-soft: light-dark(var(--color-sand-200), #222b27);
+    --tone-soft: var(--color-neutral-soft);
     --tone-ink: light-dark(var(--color-sand-800), var(--color-sand-200));
-    --tone-line: light-dark(var(--color-sand-300), #333d38);
+    --tone-line: var(--color-neutral-line);
   }
 }
 
@@ -226,9 +234,9 @@
   .tone-activity {
     --tone-solid: light-dark(var(--color-sand-800), var(--color-sand-300));
     --tone-on: light-dark(#ffffff, var(--color-sand-950));
-    --tone-soft: light-dark(var(--color-sand-200), #222b27);
+    --tone-soft: var(--color-neutral-soft);
     --tone-ink: light-dark(var(--color-sand-800), var(--color-sand-200));
-    --tone-line: light-dark(var(--color-sand-300), #333d38);
+    --tone-line: var(--color-neutral-line);
   }
 
   .tone-pine,
@@ -236,7 +244,7 @@
   .tone-success {
     --tone-solid: light-dark(var(--color-pine-700), var(--color-pine-400));
     --tone-on: light-dark(#ffffff, var(--color-pine-950));
-    --tone-soft: light-dark(var(--color-pine-100), color-mix(in oklab, var(--color-pine-500) 22%, #161d1a));
+    --tone-soft: light-dark(var(--color-pine-100), color-mix(in oklab, var(--color-pine-500) 22%, var(--color-tint-base)));
     --tone-ink: light-dark(var(--color-pine-800), var(--color-pine-200));
     --tone-line: light-dark(var(--color-pine-200), var(--color-pine-800));
   }
@@ -247,7 +255,7 @@
   .tone-warning {
     --tone-solid: var(--color-marigold-400);
     --tone-on: #3a2708;
-    --tone-soft: light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 20%, #161d1a));
+    --tone-soft: light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 20%, var(--color-tint-base)));
     --tone-ink: light-dark(var(--color-marigold-800), var(--color-marigold-200));
     --tone-line: light-dark(var(--color-marigold-200), var(--color-marigold-800));
   }
@@ -257,7 +265,7 @@
   .tone-danger {
     --tone-solid: light-dark(var(--color-clay-600), var(--color-clay-400));
     --tone-on: light-dark(#ffffff, #2a120b);
-    --tone-soft: light-dark(var(--color-clay-100), color-mix(in oklab, var(--color-clay-500) 22%, #161d1a));
+    --tone-soft: light-dark(var(--color-clay-100), color-mix(in oklab, var(--color-clay-500) 22%, var(--color-tint-base)));
     --tone-ink: light-dark(var(--color-clay-700), var(--color-clay-200));
     --tone-line: light-dark(var(--color-clay-200), var(--color-clay-800));
   }
@@ -268,7 +276,7 @@
   .tone-info {
     --tone-solid: light-dark(var(--color-lake-600), var(--color-lake-400));
     --tone-on: light-dark(#ffffff, #0d1a21);
-    --tone-soft: light-dark(var(--color-lake-100), color-mix(in oklab, var(--color-lake-500) 22%, #161d1a));
+    --tone-soft: light-dark(var(--color-lake-100), color-mix(in oklab, var(--color-lake-500) 22%, var(--color-tint-base)));
     --tone-ink: light-dark(var(--color-lake-700), var(--color-lake-200));
     --tone-line: light-dark(var(--color-lake-200), var(--color-lake-800));
   }
@@ -277,7 +285,7 @@
   .tone-meals {
     --tone-solid: light-dark(var(--color-olive-600), var(--color-olive-400));
     --tone-on: light-dark(#ffffff, #171b0c);
-    --tone-soft: light-dark(var(--color-olive-100), color-mix(in oklab, var(--color-olive-500) 22%, #161d1a));
+    --tone-soft: light-dark(var(--color-olive-100), color-mix(in oklab, var(--color-olive-500) 22%, var(--color-tint-base)));
     --tone-ink: light-dark(var(--color-olive-700), var(--color-olive-200));
     --tone-line: light-dark(var(--color-olive-200), var(--color-olive-800));
   }

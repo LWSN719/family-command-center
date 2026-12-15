@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import HouseholdSetup from "./pages/HouseholdSetup";
+import Dashboard from "./pages/Dashboard";
 import { useAuth } from "./context/AuthContext";
 
 function ProtectedRoute({ children }) {
@@ -16,25 +17,6 @@ function ProtectedRoute({ children }) {
     }
 
     return children;
-}
-
-function Dashboard() {
-    const { user, logout } = useAuth();
-
-    if (!user.household) {
-        return <Navigate to="/household-setup" replace />;
-    }
-
-    return (
-        <div>
-            <h1>Family Command Center</h1>
-            <h2>Welcome, {user.username}!</h2>
-            <h3>{user.household.name}</h3>
-            <p>Role: {user.role}</p>
-
-            <button onClick={logout}>Logout</button>
-        </div>
-    );
 }
 
 export default function App() {
@@ -95,7 +77,11 @@ export default function App() {
                 path="/dashboard"
                 element={
                     <ProtectedRoute>
-                        <Dashboard />
+                        {user?.household ? (
+                            <Dashboard />
+                        ) : (
+                            <Navigate to="/household-setup" replace />
+                        )}
                     </ProtectedRoute>
                 }
             />

@@ -87,7 +87,7 @@
   }
   .status[data-status="expired"] {
     --tone-solid: var(--color-sand-500);
-    --tone-soft: light-dark(var(--color-sand-200), #222b27);
+    --tone-soft: var(--color-neutral-soft);
     --tone-ink: light-dark(var(--color-sand-700), var(--color-sand-300));
   }
   /* "Fulfilled" is done-and-delivered: a solid check rather than a dot. */
@@ -277,12 +277,12 @@
     height: 0.5rem;
     border: 0;
     border-radius: var(--radius-xs);
-    background-color: light-dark(var(--color-sand-200), #26302c);
+    background-color: var(--color-neutral-soft);
     overflow: hidden;
     color: var(--tone-solid);
   }
   .meter::-webkit-progress-bar {
-    background-color: light-dark(var(--color-sand-200), #26302c);
+    background-color: var(--color-neutral-soft);
   }
   .meter::-webkit-progress-value {
     background-color: var(--tone-solid);

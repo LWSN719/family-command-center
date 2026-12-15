@@ -1,0 +1,80 @@
+/* =========================================================================
+   THEME LAYER -- runtime, per-household and per-profile themes
+   -------------------------------------------------------------------------
+   tokens.css is the DEFAULT theme and the only place raw colors are written.
+   No component reads a palette step or a hex value directly; every one reads
+   a SEMANTIC token. That indirection is what lets a theme generated at
+   runtime (for example from a photo a household uploads) recolor the whole
+   application without a single component changing.
+
+   Nothing here generates a theme. This file defines where a generated theme
+   is applied and which properties it is allowed to set.
+
+   ---------------------------------------------------------------------
+   APPLYING A THEME
+   ---------------------------------------------------------------------
+   A theme is a plain map of custom properties written onto a scope element:
+
+     for (const [prop, value] of Object.entries(theme)) {
+       element.style.setProperty(prop, value)
+     }
+
+   Resetting to the default is the inverse, and needs no "default theme"
+   object -- removing the property uncovers the value from tokens.css:
+
+     for (const prop of Object.keys(theme)) element.style.removeProperty(prop)
+
+   ---------------------------------------------------------------------
+   SCOPES -- innermost wins
+   ---------------------------------------------------------------------
+     <html data-theme="dark">          color scheme + app default
+       <div class="theme-scope">       household theme
+         <div class="theme-scope">     profile theme, overrides the household
+
+   Custom properties inherit, so a scope recolors everything inside it and
+   nothing outside it. This is what makes a live preview cheap: render the
+   candidate theme on a .theme-scope wrapper around a sample of the UI and
+   the real interface is untouched.
+
+   ---------------------------------------------------------------------
+   THE CONTRACT -- the properties a theme may set
+   ---------------------------------------------------------------------
+   Surfaces   --color-canvas --color-surface --color-sunken --color-raised
+              --color-tint-base   (what tone tints are mixed into)
+   Lines      --color-line --color-line-strong --color-neutral-line
+   Neutrals   --color-neutral-soft --color-track
+   Text       --color-ink --color-ink-muted --color-ink-subtle
+              --color-ink-inverse
+   Actions    --color-primary --color-primary-hover --color-on-primary
+              --color-link --color-focus --color-danger
+   Sidebar    --color-sidebar --color-sidebar-ink --color-sidebar-muted
+              --color-sidebar-line --color-sidebar-hover
+              --color-sidebar-active --color-sidebar-indicator
+   Features   --color-missions --color-rewards --color-calendar
+              --color-board --color-meals --color-lists
+
+   Anything outside this list is not a theming surface. Extracted colors
+   belong in these properties, never in a component.
+
+   LIGHT AND DARK FROM ONE THEME
+   Give a property both variations in one value and the browser picks by the
+   element's color-scheme, so a generated theme carries both at once:
+
+     --color-canvas: light-dark(#f4f1ea, #11141b);
+
+   ACCESSIBILITY
+   Extraction picks colors; it does not get to pick unreadable ones. Contrast
+   is the generator's job, against these pairs:
+     ink / canvas, ink / surface, on-primary / primary,
+     sidebar-ink / sidebar, ink-muted / surface
+   A hue may survive a contrast fix. A lightness usually may not.
+   ========================================================================= */
+
+@layer base {
+  /* A themed region repaints its own background and text, the same way
+     [data-theme] does, so a scope can be previewed on any page. */
+  .theme-scope {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+}

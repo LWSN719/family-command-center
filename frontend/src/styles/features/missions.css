@@ -232,7 +232,7 @@
     gap: 0.625rem;
     padding: 0.75rem;
     border-radius: var(--radius-lg);
-    background-color: light-dark(var(--color-sand-200), #121815);
+    background-color: var(--color-track);
   }
 
   .board-column-head {

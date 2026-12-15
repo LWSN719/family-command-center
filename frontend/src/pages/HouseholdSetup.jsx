@@ -1,97 +1,166 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { House, KeyRound } from "lucide-react";
+
+import AuthLayout from "../layouts/AuthLayout.jsx";
 import { createHousehold, joinHousehold } from "../services/householdService";
 import { useAuth } from "../context/AuthContext";
 
 export default function HouseholdSetup() {
-    const navigate = useNavigate();
-    const { refreshUser } = useAuth();
+    const { refreshUser, logout } = useAuth();
 
+    const [mode, setMode] = useState("create");
     const [name, setName] = useState("");
     const [inviteCode, setInviteCode] = useState("");
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
-    const handleCreate = async (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault();
         setError("");
         setLoading(true);
 
         try {
-            await createHousehold({ name });
+            if (mode === "create") {
+                await createHousehold({ name });
+            } else {
+                await joinHousehold(inviteCode);
+            }
             await refreshUser();
-            navigate("/dashboard", { replace: true });
         } catch (err) {
             setError(
-                err.response?.data?.detail ?? "Unable to create household."
+                err.response?.data?.detail ??
+                    (mode === "create"
+                        ? "Unable to create household."
+                        : "Unable to join household.")
             );
         } finally {
             setLoading(false);
         }
     };
 
-    const handleJoin = async (event) => {
-        event.preventDefault();
-        setError("");
-        setLoading(true);
-
-        try {
-            await joinHousehold(inviteCode);
-            await refreshUser();
-            navigate("/dashboard", { replace: true });
-        } catch (err) {
-            setError(err.response?.data?.detail ?? "Unable to join household.");
-        } finally {
-            setLoading(false);
-        }
-    };
-
     return (
-        <div>
-            <h1>Welcome to Family Command Center</h1>
-            <p>Create or join your household to get started.</p>
+        <AuthLayout>
+            <ol className="steps">
+                <li data-state="done">Your account</li>
+                <li aria-current="step">Your household</li>
+            </ol>
 
-            {error && <p role="alert">{error}</p>}
+            <h1 className="auth-title">Set up your household</h1>
+            <p className="auth-sub">
+                Start a new one, or join your family&apos;s with the code a
+                parent shares.
+            </p>
 
-            <section>
-                <h2>Create a Household</h2>
+            {error && (
+                <div className="notice tone-danger" role="alert">
+                    <p>{error}</p>
+                </div>
+            )}
 
-                <form onSubmit={handleCreate}>
-                    <label htmlFor="household-name">Household name</label>
-                    <input
-                        id="household-name"
-                        type="text"
-                        placeholder="Household name"
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        required
-                    />
+            <form className="form" onSubmit={handleSubmit}>
+                <fieldset className="choices">
+                    <legend className="sr-only">
+                        How do you want to start?
+                    </legend>
 
-                    <button type="submit" disabled={loading}>
-                        {loading ? "Working..." : "Create Household"}
-                    </button>
-                </form>
-            </section>
+                    <label className="choice">
+                        <input
+                            type="radio"
+                            name="start"
+                            value="create"
+                            checked={mode === "create"}
+                            onChange={() => setMode("create")}
+                        />
+                        <span className="icon-tile tone-missions">
+                            <House />
+                        </span>
+                        <span className="choice-text">
+                            <span className="choice-title">
+                                Create a household
+                            </span>
+                            <span className="choice-desc">
+                                You&apos;ll be its first parent and can add
+                                everyone else.
+                            </span>
+                        </span>
+                    </label>
 
-            <section>
-                <h2>Join a Household</h2>
+                    <label className="choice">
+                        <input
+                            type="radio"
+                            name="start"
+                            value="join"
+                            checked={mode === "join"}
+                            onChange={() => setMode("join")}
+                        />
+                        <span className="icon-tile tone-rewards">
+                            <KeyRound />
+                        </span>
+                        <span className="choice-text">
+                            <span className="choice-title">
+                                Join with an invite code
+                            </span>
+                            <span className="choice-desc">
+                                Find it in a parent&apos;s household settings.
+                            </span>
+                        </span>
+                    </label>
+                </fieldset>
 
-                <form onSubmit={handleJoin}>
-                    <label htmlFor="invite-code">Invite code</label>
-                    <input
-                        id="invite-code"
-                        type="text"
-                        placeholder="FCC-XXXX"
-                        value={inviteCode}
-                        onChange={(event) => setInviteCode(event.target.value)}
-                        required
-                    />
+                {mode === "create" ? (
+                    <div className="field">
+                        <label className="field-label" htmlFor="household-name">
+                            Household name
+                        </label>
+                        <input
+                            className="input"
+                            id="household-name"
+                            value={name}
+                            onChange={(event) => setName(event.target.value)}
+                            placeholder="The Rivera Household"
+                            autoComplete="off"
+                            required
+                        />
+                    </div>
+                ) : (
+                    <div className="field">
+                        <label className="field-label" htmlFor="join-code">
+                            Invite code
+                        </label>
+                        <input
+                            className="input code-input"
+                            id="join-code"
+                            value={inviteCode}
+                            onChange={(event) =>
+                                setInviteCode(event.target.value)
+                            }
+                            placeholder="FCC-XXXX"
+                            autoComplete="off"
+                            spellCheck="false"
+                            required
+                        />
+                    </div>
+                )}
 
-                    <button type="submit" disabled={loading}>
-                        {loading ? "Working..." : "Join Household"}
-                    </button>
-                </form>
-            </section>
-        </div>
+                <button
+                    className="btn btn-primary btn-lg btn-block"
+                    type="submit"
+                    disabled={loading}
+                >
+                    {loading
+                        ? "Working…"
+                        : mode === "create"
+                          ? "Create household"
+                          : "Join household"}
+                </button>
+            </form>
+
+            <p className="auth-switch">
+                Signed in as the wrong person?{" "}
+                <button className="link" type="button" onClick={logout}>
+                    Sign out
+                </button>
+            </p>
+        </AuthLayout>
     );
 }

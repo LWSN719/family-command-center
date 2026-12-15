@@ -142,7 +142,7 @@
     padding: 0 0.625rem 0 1.125rem;
     background:
       radial-gradient(circle at 0.5rem 50%, var(--color-surface) 0.1875rem, transparent 0.21rem),
-      light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 24%, #161d1a));
+      light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 24%, var(--color-tint-base)));
     clip-path: polygon(0.5rem 0, 100% 0, 100% 100%, 0.5rem 100%, 0 50%);
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
@@ -154,7 +154,7 @@
   .reward[data-affordable="false"] .price-tag {
     background:
       radial-gradient(circle at 0.5rem 50%, var(--color-surface) 0.1875rem, transparent 0.21rem),
-      light-dark(var(--color-sand-200), #222b27);
+      var(--color-neutral-soft);
   }
   .reward[data-affordable="false"] .price-tag .xp {
     color: var(--color-ink-muted);

@@ -31,3 +31,8 @@ export const getMembers = async () => {
     const response = await api.get("members/");
     return response.data;
 };
+
+export const getMemberXp = async (id) => {
+    const response = await api.get(`members/${id}/xp/`);
+    return response.data;
+};
