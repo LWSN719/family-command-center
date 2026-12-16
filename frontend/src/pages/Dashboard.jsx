@@ -6,6 +6,7 @@ import {
     ListChecks,
     LogOut,
     Users,
+    Plus,
 } from "lucide-react";
 
 import AppShell from "../layouts/AppShell.jsx";
@@ -13,12 +14,15 @@ import { useAuth } from "../context/AuthContext";
 import LocationSearch from "../components/LocationSearch";
 import WeatherWidget from "../components/WeatherWidget";
 import HolidayWidget from "../components/HolidayWidget";
+import CreateMissionForm from "../components/missions/CreateMissionForm";
 
 import {
     getHousehold,
     getMembers,
     getMemberXp,
 } from "../services/householdService";
+
+import { getMissions } from "../services/missionService";
 
 const ROLE_LABEL = { parent: "Parent", child: "Child" };
 
@@ -60,6 +64,11 @@ export default function Dashboard() {
     const [xp, setXp] = useState(null);
     const [weatherRefresh, setWeatherRefresh] = useState(0);
 
+    const [missions, setMissions] = useState([]);
+    const [missionsLoading, setMissionsLoading] = useState(true);
+    const [missionsError, setMissionsError] = useState("");
+    const [showMissionForm, setShowMissionForm] = useState(false);
+
     const householdId = user.household?.id;
 
     useEffect(() => {
@@ -68,12 +77,20 @@ export default function Dashboard() {
         let cancelled = false;
 
         const load = async () => {
-            const [householdResult, membersResult, xpResult] =
-                await Promise.allSettled([
-                    getHousehold(householdId),
-                    getMembers(),
-                    getMemberXp(user.id),
-                ]);
+            setMissionsLoading(true);
+            setMissionsError("");
+
+            const [
+                householdResult,
+                membersResult,
+                xpResult,
+                missionsResult,
+            ] = await Promise.allSettled([
+                getHousehold(householdId),
+                getMembers(),
+                getMemberXp(user.id),
+                getMissions(),
+            ]);
 
             if (cancelled) return;
 
@@ -88,6 +105,14 @@ export default function Dashboard() {
             if (xpResult.status === "fulfilled") {
                 setXp(xpResult.value);
             }
+
+            if (missionsResult.status === "fulfilled") {
+                setMissions(listOf(missionsResult.value));
+            } else {
+                setMissionsError("Unable to load missions.");
+            }
+
+            setMissionsLoading(false);
         };
 
         load();
@@ -102,6 +127,10 @@ export default function Dashboard() {
         month: "long",
         day: "numeric",
     });
+
+    const handleMissionCreated = (mission) => {
+        setMissions((prev) => [mission, ...prev]);
+    };
 
     return (
         <AppShell
@@ -149,18 +178,85 @@ export default function Dashboard() {
                     <section className="section tone-missions">
                         <header className="section-head">
                             <h2 className="section-title">
-                                <ListChecks /> Today&apos;s missions
+                                <ListChecks /> Missions
                             </h2>
+
+                            {user.role === "parent" && (
+                                <button
+                                    className="btn btn-primary"
+                                    onClick={() =>
+                                        setShowMissionForm(true)
+                                    }
+                                    disabled={missionsLoading}
+                                >
+                                    <Plus size={18} />
+                                    Create Mission
+                                </button>
+                            )}
                         </header>
 
-                        <div className="empty">
-                            <ListChecks />
-                            <p>No missions yet.</p>
-                            <p className="text-sm">
-                                Once missions are set up, today&apos;s will
-                                appear here.
-                            </p>
-                        </div>
+                        {missionsLoading ? (
+                            <div className="empty">
+                                <ListChecks />
+                                <p>Loading missions...</p>
+                            </div>
+                        ) : missionsError ? (
+                            <div className="empty">
+                                <p className="text-red-600">
+                                    {missionsError}
+                                </p>
+                            </div>
+                        ) : missions.length ? (
+                            <ul className="row-list">
+                                {missions.map((mission) => (
+                                    <li
+                                        className="row"
+                                        key={mission.id}
+                                    >
+                                        <div className="row-main">
+                                            <p className="row-title">
+                                                {mission.title}
+                                            </p>
+
+                                            {mission.description && (
+                                                <p className="row-meta">
+                                                    {mission.description}
+                                                </p>
+                                            )}
+
+                                            <p className="row-meta">
+                                                {mission.assignee_name ||
+                                                    "Unassigned"}
+                                            </p>
+
+                                            <p className="row-meta capitalize">
+                                                {mission.status?.replaceAll(
+                                                    "_",
+                                                    " "
+                                                )}
+                                            </p>
+                                        </div>
+
+                                        <div className="row-end">
+                                            <span className="xp">
+                                                {mission.xp_value} XP
+                                            </span>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <div className="empty">
+                                <ListChecks />
+                                <p>No missions yet.</p>
+
+                                <p className="text-sm">
+                                    {user.role === "parent"
+                                        ? "Create a mission to get started."
+                                        : "Your missions will appear here."}
+                                </p>
+                            </div>
+                        )}
                     </section>
 
                     <section className="section tone-neutral">
@@ -183,7 +279,10 @@ export default function Dashboard() {
                         {members.length ? (
                             <ul className="row-list">
                                 {members.map((member) => (
-                                    <li className="row" key={member.id}>
+                                    <li
+                                        className="row"
+                                        key={member.id}
+                                    >
                                         <span
                                             className="avatar"
                                             data-color={member.avatar_color}
@@ -231,7 +330,9 @@ export default function Dashboard() {
                             </h2>
                         </header>
 
-                        <WeatherWidget refreshKey={weatherRefresh} />
+                        <WeatherWidget
+                            refreshKey={weatherRefresh}
+                        />
 
                         {user.role === "parent" && householdId && (
                             <LocationSearch
@@ -250,12 +351,16 @@ export default function Dashboard() {
                             </h2>
                         </header>
 
-                        <HolidayWidget refreshKey={weatherRefresh} />
+                        <HolidayWidget
+                            refreshKey={weatherRefresh}
+                        />
                     </section>
 
                     <section className="wallet">
                         <div className="wallet-balance">
-                            <p className="wallet-label">Spendable</p>
+                            <p className="wallet-label">
+                                Spendable
+                            </p>
 
                             <data
                                 className="xp xp-lg"
@@ -273,7 +378,8 @@ export default function Dashboard() {
 
                                 {xp && (
                                     <span>
-                                        {xp.xp_into_level} / {xp.xp_for_next_level}{" "}
+                                        {xp.xp_into_level} /{" "}
+                                        {xp.xp_for_next_level}{" "}
                                         to Lv {xp.level + 1}
                                     </span>
                                 )}
@@ -285,7 +391,8 @@ export default function Dashboard() {
                                     value={xp.xp_into_level}
                                     max={xp.xp_for_next_level}
                                 >
-                                    {xp.xp_into_level} of {xp.xp_for_next_level}
+                                    {xp.xp_into_level} of{" "}
+                                    {xp.xp_for_next_level}
                                 </progress>
                             )}
                         </div>
@@ -310,6 +417,14 @@ export default function Dashboard() {
                     )}
                 </div>
             </div>
+
+            {showMissionForm && (
+                <CreateMissionForm
+                    members={members}
+                    onClose={() => setShowMissionForm(false)}
+                    onCreated={handleMissionCreated}
+                />
+            )}
         </AppShell>
     );
 }
