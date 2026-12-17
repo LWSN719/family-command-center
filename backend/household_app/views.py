@@ -10,10 +10,10 @@ from rest_framework.views import APIView
 from user_app.serializers import MemberSerializer
 
 from .models import Household
-from .permissions import IsSelfOrParent, is_parent
+from .permissions import IsSelfOrParent, household_of, is_parent
 from .serializers import (
+    CreateProfileSerializer,
     HouseholdSerializer,
-    InviteMemberSerializer,
     JoinHouseholdSerializer,
 )
 
@@ -112,25 +112,42 @@ class HouseholdViewSet(viewsets.ModelViewSet):
         if denied:
             return denied
 
-        serializer = InviteMemberSerializer(data=request.data)
+        serializer = CreateProfileSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        from user_app.models import User
+        from user_app.models import User, generate_profile_username
+
+        username = (data.get("username") or "").strip()
+        password = data.get("password") or ""
 
         with transaction.atomic():
             member = User.objects.create_user(
-                username=data["username"],
-                password=data["password"],
+                # A profile that signs in with a PIN still needs a unique
+                # username for Django's sake; it is generated, internal, and
+                # never shown as something to type.
+                username=username
+                or generate_profile_username(
+                    data.get("first_name", ""),
+                    data.get("last_name", ""),
+                    household.id,
+                ),
                 email=data.get("email", ""),
                 first_name=data.get("first_name", ""),
                 last_name=data.get("last_name", ""),
             )
+            if password:
+                member.set_password(password)
+            else:
+                # No password at all, so this profile can never be reached
+                # through the household login endpoint -- only by its PIN.
+                member.set_unusable_password()
+            member.set_pin(data["pin"], save=False)
             member.role = data["role"]
             member.household = household
             if data.get("avatar_color"):
                 member.avatar_color = data["avatar_color"]
-            member.save(update_fields=["role", "household", "avatar_color"])
+            member.save()
 
         return Response(
             MemberSerializer(member, context={"request": request}).data,
@@ -195,7 +212,9 @@ class MemberViewSet(viewsets.ModelViewSet):
 
     serializer_class = MemberSerializer
     permission_classes = [IsAuthenticated, IsSelfOrParent]
-    http_method_names = ["get", "patch", "delete", "head", "options"]
+    # POST is here only for the /pin/ action; there is no member create
+    # route on this viewset (members are added through the household).
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
         from user_app.models import User
@@ -256,6 +275,68 @@ class MemberViewSet(viewsets.ModelViewSet):
             },
         )
         return Response(serializer.data)
+
+    @action(detail=True, methods=["post"], url_path="pin")
+    def pin(self, request, pk=None):
+        """POST /api/members/{id}/pin/ -- set or reset a profile's PIN.
+
+        Two callers, two rules:
+
+        * **Yourself.** Anyone may change their own PIN, and must prove the
+          old one if they have one. That is what stops a child who wanders
+          up to an unlocked parent screen from quietly re-pinning it.
+        * **A parent resetting a child.** No current PIN needed -- a
+          forgotten PIN is exactly the case this exists for.
+
+        A parent may not reset another *parent's* PIN. Two adults are peers
+        here, and letting one take over the other's profile would make the
+        PIN meaningless between them.
+        """
+        from user_app import pins as pin_utils
+        from user_app.serializers import ChangePinSerializer
+
+        target = self.get_object()
+        actor = request.user
+
+        is_self = target.pk == actor.pk
+        parent_resetting_child = (
+            is_parent(actor)
+            and target.role == "child"
+            and household_of(target) == household_of(actor)
+        )
+
+        if not (is_self or parent_resetting_child):
+            return Response(
+                {
+                    "detail": "Only this member, or a parent resetting a "
+                    "child's PIN, can change it.",
+                    "code": "pin_change_denied",
+                },
+                status=s.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = ChangePinSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        if is_self and target.has_pin:
+            current = serializer.validated_data.get("current_pin") or ""
+            if not target.check_pin(current):
+                return Response(
+                    {
+                        "detail": "Your current PIN is not correct.",
+                        "code": "invalid_current_pin",
+                    },
+                    status=s.HTTP_403_FORBIDDEN,
+                )
+
+        target.set_pin(serializer.validated_data["pin"])
+        # A reset clears the lockout, so a child locked out of a forgotten
+        # PIN can use the new one straight away.
+        pin_utils.clear_failures(target.pk)
+        return Response(
+            {"detail": "PIN updated.", "id": target.pk, "has_pin": True},
+            status=s.HTTP_200_OK,
+        )
 
     def perform_update(self, serializer):
         # Only a parent may change someone's role, and nobody may change

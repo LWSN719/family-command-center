@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from user_app.serializers import PinField
+
 from .models import Household
 
 
@@ -57,30 +59,71 @@ class JoinHouseholdSerializer(serializers.Serializer):
         return value.strip().upper()
 
 
-class InviteMemberSerializer(serializers.Serializer):
-    """A parent adding a member directly -- the MVP's 'invite'.
+class CreateProfileSerializer(serializers.Serializer):
+    """A parent adding a member of the household, as a PIN-protected profile.
 
-    There is no email invite flow yet; a parent creates the account and hands
-    over the credentials, which is how a child account gets made anyway.
+    Nobody added here gets a username or a password to remember. The
+    household already has one login; this creates a profile *under* it,
+    unlocked with a four-digit PIN, and the backend generates an internal
+    username so Django has something unique to key the row on.
+
+    A second parent who should be able to open the household's front door
+    is the one exception: pass `username` and `password` and they get real
+    credentials as well as a PIN. Children never may -- that is the whole
+    point -- and asking for it is a validation error rather than a silently
+    ignored field.
     """
 
-    username = serializers.CharField(max_length=150)
-    password = serializers.CharField(write_only=True, style={"input_type": "password"})
-    role = serializers.ChoiceField(choices=["parent", "child"], default="child")
-    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    role = serializers.ChoiceField(choices=["parent", "child"], default="child")
+    pin = PinField()
+    avatar_color = serializers.CharField(max_length=20, required=False, allow_blank=True)
     email = serializers.EmailField(required=False, allow_blank=True)
-    avatar_color = serializers.CharField(max_length=20, required=False)
 
-    def validate_password(self, value):
-        from django.contrib.auth.password_validation import validate_password
-
-        validate_password(value)
-        return value
+    # Optional, parents only.
+    username = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    password = serializers.CharField(
+        max_length=128,
+        required=False,
+        allow_blank=True,
+        write_only=True,
+        style={"input_type": "password"},
+    )
 
     def validate_username(self, value):
         from user_app.models import User
 
-        if User.objects.filter(username__iexact=value).exists():
+        value = value.strip()
+        if value and User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError("That username is already taken.")
         return value
+
+    def validate(self, attrs):
+        username = (attrs.get("username") or "").strip()
+        password = attrs.get("password") or ""
+
+        if attrs["role"] == "child" and (username or password):
+            raise serializers.ValidationError(
+                {
+                    "detail": "Child profiles sign in with a PIN, not a "
+                    "username and password.",
+                    "code": "child_credentials_not_allowed",
+                }
+            )
+
+        if bool(username) != bool(password):
+            raise serializers.ValidationError(
+                {
+                    "detail": "Give a username and a password together, or "
+                    "neither.",
+                    "code": "incomplete_credentials",
+                }
+            )
+
+        if password:
+            from django.contrib.auth.password_validation import validate_password
+
+            validate_password(password)
+
+        return attrs

@@ -76,15 +76,33 @@ class LoginLogoutTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="dad", password=PASSWORD)
 
-    def test_login_returns_token_and_user(self):
+    def test_login_returns_a_household_session_and_the_picker(self):
+        """Login unlocks the household, not a person.
+
+        The full two-step flow lives in test_profiles.py; this pins the
+        shape of step one.
+        """
         response = self.client.post(
             reverse("login"),
             {"username": "dad", "password": PASSWORD},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["user"]["username"], "dad")
-        self.assertTrue(Token.objects.filter(key=response.data["token"]).exists())
+        self.assertIn("household_session", response.data)
+        self.assertEqual(
+            [p["id"] for p in response.data["profiles"]], [self.user.id]
+        )
+
+    def test_login_does_not_issue_a_user_token(self):
+        """Nobody is signed in as anybody until a PIN is entered."""
+        response = self.client.post(
+            reverse("login"),
+            {"username": "dad", "password": PASSWORD},
+            format="json",
+        )
+        self.assertNotIn("token", response.data)
+        self.assertNotIn("user", response.data)
+        self.assertFalse(Token.objects.filter(user=self.user).exists())
 
     def test_login_with_a_bad_password_is_401(self):
         response = self.client.post(

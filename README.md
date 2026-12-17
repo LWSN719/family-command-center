@@ -275,31 +275,53 @@ separate from the backend's.
 
 Nothing below needs a backend change.
 
-**Authentication is a token in a header.** There is no cookie and no CSRF
-token to manage, which is why `CORS_ALLOW_CREDENTIALS` is `False`.
+**Signing in has two steps: the household, then the profile.** There is one
+login for the whole house. After it, a Netflix-style picker asks who is
+using the app, and a four-digit PIN opens that person's profile. Children
+never have a username or a password.
+
+```
+POST /api/auth/login/            household username + password
+  -> { household_session, household, profiles }      nobody is signed in yet
+GET  /api/auth/profiles/         X-Household-Session: <session>
+POST /api/auth/profiles/7/select/  X-Household-Session + { "pin": "1379" }
+  -> { token, user }                                 the ACTIVE PROFILE
+```
+
+Two credentials, two headers, and they are not interchangeable:
 
 ```js
-const api = async (path, { method = "GET", body, token } = {}) =>
+const api = async (path, { method = "GET", body, token, session } = {}) =>
   fetch(`${import.meta.env.VITE_API_BASE_URL}${path}`, {
     method,
     headers: {
       "Content-Type": "application/json",
+      // The active profile. Every permission is decided from this.
       ...(token ? { Authorization: `Token ${token}` } : {}),
+      // Only proves the household password was entered. Opens the picker,
+      // and nothing else -- no other view in the API reads it.
+      ...(session ? { "X-Household-Session": session } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
 ```
 
-`POST /api/auth/register/` and `/api/auth/login/` return the same shape, so
-one handler covers both:
+Keep only the active profile's token. **Do not keep a parent token around
+while a child is using the app** — switching profiles should drop it, which
+is what `POST /api/auth/switch-profile/` does server-side. Switching returns
+to the picker with the household still unlocked; `POST /api/auth/logout/`
+destroys both the token and the household session.
+
+There is no cookie and no CSRF token to manage, which is why
+`CORS_ALLOW_CREDENTIALS` is `False`. `X-Household-Session` is listed in
+`CORS_ALLOW_HEADERS`.
+
+`POST /api/auth/register/` still returns a token directly — it creates the
+household's first parent, and there is nothing yet for a picker to show:
 
 ```json
-{ "token": "9944b091...", "user": { "id": 1, "role": "parent", "household": { "id": 1, "name": "The Lawsons" }, "...": "..." } }
+{ "token": "9944b091...", "household_session": "6f1c...", "user": { "id": 1, "role": "parent", "...": "..." } }
 ```
-
-Store the token, send it as `Authorization: Token <token>` on every request,
-and drop it on `POST /api/auth/logout/` — the server destroys it, so it is
-dead immediately.
 
 **Expect paginated lists.** Collection endpoints return
 `{ count, next, previous, results }`, not a bare array — read `.results`.
@@ -312,7 +334,8 @@ exceptions are `/api/households/{id}/members/` and
 `POST /api/households/join/` with an invite code (they join as a child).
 Most endpoints return **403** until the user belongs to a household.
 
-**Role drives the UI.** `user.role` is `parent` or `child`. Children get
+**Role drives the UI.** `user.role` is the **active profile's** role,
+`parent` or `child`. Children get
 read-only views of the calendar, meal plan and note board, can add and check
 off list items, and see **only their own** missions, XP and badges. Hide what
 a child cannot do rather than letting them discover it through a 403.

@@ -49,6 +49,8 @@
 
 /* 6. Whole-screen layouts. Last, because they adjust components above.
       auth.css: login, register, create or join a household
+      profiles.css: the "Who's using the app?" picker and its PIN keypad
       display.css: wall-mounted display mode */
 @import "./styles/auth.css";
+@import "./styles/profiles.css";
 @import "./styles/display.css";

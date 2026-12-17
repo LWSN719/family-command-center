@@ -245,28 +245,30 @@ class MemberTests(APITestCase):
         )
         self.assertNotIn("password", response.data[0])
 
-    def test_parent_can_add_a_member(self):
+    def test_parent_can_add_a_child_profile(self):
+        """A child profile is a name, a PIN and a color -- no credentials."""
         self.client.force_authenticate(self.parent)
         response = self.client.post(
             reverse("household-members", args=[self.household.id]),
-            {"username": "leo", "password": PASSWORD, "role": "child"},
+            {"first_name": "Leo", "last_name": "Lawson", "pin": "4821"},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        leo = User.objects.get(username="leo")
+        leo = User.objects.get(pk=response.data["id"])
         self.assertEqual(leo.household_id, self.household.id)
         self.assertEqual(leo.role, "child")
-        self.assertTrue(leo.check_password(PASSWORD))
+        self.assertTrue(leo.has_pin)
+        self.assertFalse(leo.has_usable_password())
 
     def test_child_cannot_add_a_member(self):
         self.client.force_authenticate(self.child)
         response = self.client.post(
             reverse("household-members", args=[self.household.id]),
-            {"username": "leo", "password": PASSWORD},
+            {"first_name": "Leo", "pin": "4821"},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertFalse(User.objects.filter(username="leo").exists())
+        self.assertFalse(User.objects.filter(first_name="Leo").exists())
 
     def test_outsider_cannot_list_our_members(self):
         self.client.force_authenticate(self.outsider)

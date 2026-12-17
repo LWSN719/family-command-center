@@ -208,3 +208,55 @@
     outline-offset: 5px;
   }
 }
+
+@layer components {
+  /* ---------- Color choices -------------------------------------------- */
+  /* Radio buttons shown as the avatar they will produce, so the choice is
+     the thing itself rather than a swatch. The real <input> stays in the
+     label and is hidden visually, which keeps keyboard and screen reader
+     behaviour intact.
+     <label class="color-choice">
+       <input type="radio" name="avatar_color" value="green" />
+       <span class="avatar avatar-lg" data-color="green">AL</span>
+     </label> */
+  .color-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+  }
+
+  .color-choice {
+    position: relative;
+    display: inline-flex;
+    cursor: pointer;
+    border-radius: 50%;
+  }
+
+  .color-choice input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .color-choice .avatar {
+    box-shadow: 0 0 0 0 transparent;
+    transition: box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .color-choice:hover .avatar {
+    box-shadow: 0 0 0 2px var(--color-line-strong);
+  }
+
+  .color-choice:has(input:checked) .avatar {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-primary);
+  }
+
+  .color-choice:has(input:focus-visible) .avatar {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-focus);
+  }
+}

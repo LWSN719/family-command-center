@@ -4,8 +4,7 @@ import { UserPlus } from "lucide-react";
 
 import AuthLayout from "../layouts/AuthLayout.jsx";
 import { useAuth } from "../context/AuthContext";
-
-const FIELDS = ["username", "email", "password", "first_name", "last_name"];
+import { PIN_LENGTH } from "../components/profiles/PinPad";
 
 export default function Register() {
     const { register } = useAuth();
@@ -17,6 +16,7 @@ export default function Register() {
         password: "",
         first_name: "",
         last_name: "",
+        pin: "",
     });
 
     const [errors, setErrors] = useState({});
@@ -63,10 +63,10 @@ export default function Register() {
                 <li>Your household</li>
             </ol>
 
-            <h1 className="auth-title">Create your account</h1>
+            <h1 className="auth-title">Create your household login</h1>
             <p className="auth-sub">
-                Parents usually start here. Kids&apos; accounts can be added
-                later.
+                This is the one username and password for the whole house.
+                Everyone else gets a profile with a PIN.
             </p>
 
             {generalError && (
@@ -178,6 +178,43 @@ export default function Register() {
                     ) : (
                         <p className="field-hint" id="reg-password-hint">
                             At least 8 characters, not just numbers.
+                        </p>
+                    )}
+                </div>
+
+                <div className="field">
+                    <label className="field-label" htmlFor="reg-pin">
+                        Your profile PIN
+                    </label>
+                    <input
+                        className="input code-input"
+                        id="reg-pin"
+                        name="pin"
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={PIN_LENGTH}
+                        value={formData.pin}
+                        onChange={(event) =>
+                            setFormData({
+                                ...formData,
+                                pin: event.target.value
+                                    .replace(/\D/g, "")
+                                    .slice(0, PIN_LENGTH),
+                            })
+                        }
+                        aria-invalid={fieldError("pin") ? "true" : undefined}
+                        aria-describedby="reg-pin-hint"
+                        required
+                    />
+                    {fieldError("pin") ? (
+                        <p className="field-error" id="reg-pin-hint">
+                            {fieldError("pin")}
+                        </p>
+                    ) : (
+                        <p className="field-hint" id="reg-pin-hint">
+                            Four digits. It opens your own profile once the
+                            household is unlocked.
                         </p>
                     )}
                 </div>

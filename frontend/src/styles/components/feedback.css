@@ -115,6 +115,39 @@
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   }
 
+  /* ---------- Modal scrim ---------------------------------------------- */
+  /* For a modal built from ordinary elements rather than <dialog> -- a
+     form with its own submit handling, say. <dialog> is still the better
+     choice when a simple confirm will do; this exists so the hand-rolled
+     ones look like the rest of the app instead of inventing their own
+     colors.
+     <div class="modal-scrim" role="dialog" aria-modal="true">
+       <div class="panel modal-panel"> ... </div>
+     </div> */
+  .modal-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    overflow-y: auto;
+    background-color: rgb(14 22 19 / 0.55);
+  }
+
+  .modal-panel {
+    width: min(100%, 30rem);
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    padding: 0 1rem 1rem;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .modal-panel > .form,
+  .modal-panel > .notice {
+    margin-top: 1rem;
+  }
+
   /* ---------- Loading placeholder -------------------------------------- */
   /* Static grey block standing in for text while data loads.
      <span class="placeholder" style={{ width: '60%' }} /> */

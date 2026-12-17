@@ -1,0 +1,325 @@
+/* =========================================================================
+   PROFILE PICKER: "Who's using the app?"
+   -------------------------------------------------------------------------
+   Used by src/pages/ProfileSelect.jsx and the PIN sheet in
+   src/components/profiles/.
+
+   The screen sits between the household login and the app, so it borrows
+   the signed-in sidebar's deep pine rather than the page canvas: it reads
+   as the app's own front room, not as another form. Everything here comes
+   from tokens.css -- no new colors are introduced.
+
+   .profile-screen
+     header.profile-screen-head    brand, title, one line of instruction
+     ul.profile-grid
+       li > button.profile-tile    avatar, name, role (or lock, or "Set a PIN")
+     footer.profile-screen-foot    sign out of the household
+     dialog.pin-dialog             the keypad, over the top
+
+   The avatars are the app's own .avatar, just bigger: a member is the same
+   circle and the same color here as on the dashboard.
+   ========================================================================= */
+
+@layer components {
+  .profile-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+    min-height: 100dvh;
+    padding: 3rem var(--page-pad);
+    background-color: var(--color-sidebar);
+    color: var(--color-sidebar-ink);
+    /* Pine is dark in both themes, so focus rings need the light accent. */
+    --color-focus: var(--color-marigold-300);
+    text-align: center;
+  }
+
+  .profile-screen-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .profile-screen-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-bottom: 0.75rem;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 650;
+    color: var(--color-sidebar-muted);
+  }
+
+  .profile-screen-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.625rem, 5vw, 2.5rem);
+    line-height: 1.1;
+    color: #ffffff;
+  }
+
+  .profile-screen-sub {
+    color: var(--color-sidebar-muted);
+    font-size: 0.9375rem;
+  }
+
+  .profile-screen-notice {
+    max-width: 34rem;
+    text-align: left;
+  }
+
+  /* ---------- The tiles ------------------------------------------------ */
+  .profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 9rem));
+    gap: 1.5rem 1.25rem;
+    justify-content: center;
+    width: 100%;
+    max-width: 52rem;
+  }
+
+  .profile-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.5rem;
+    border-radius: var(--radius-lg);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    transition:
+      transform var(--duration-base) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+
+  .profile-avatar {
+    width: 6rem;
+    height: 6rem;
+    font-size: 1.75rem;
+    box-shadow: 0 0 0 0 transparent;
+    transition:
+      box-shadow var(--duration-base) var(--ease-standard),
+      opacity var(--duration-base) var(--ease-standard);
+  }
+
+  /* The lift on hover is the one piece of Netflix borrowed wholesale. The
+     ring is marigold, which is this app's accent, not a red one. */
+  .profile-tile:hover .profile-avatar,
+  .profile-tile:focus-visible .profile-avatar {
+    box-shadow: 0 0 0 3px var(--color-marigold-400);
+  }
+
+  .profile-tile:hover,
+  .profile-tile:focus-visible {
+    transform: translateY(-3px);
+    outline: none;
+  }
+
+  .profile-tile:focus-visible .profile-tile-name {
+    text-decoration: underline;
+  }
+
+  .profile-tile:active {
+    transform: translateY(0);
+  }
+
+  .profile-tile-name {
+    font-weight: 650;
+    font-size: 1rem;
+    color: #ffffff;
+    overflow-wrap: anywhere;
+  }
+
+  .profile-tile-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    color: var(--color-sidebar-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .profile-tile-meta svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  /* A locked profile is dimmed but still clickable: tapping it should
+     explain the wait rather than do nothing. */
+  .profile-tile[data-locked="true"] .profile-avatar {
+    opacity: 0.45;
+  }
+  .profile-tile[data-locked="true"] .profile-tile-meta {
+    color: var(--color-clay-300);
+  }
+
+  .profile-screen-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+  }
+
+  .profile-screen-foot .btn-ghost {
+    color: var(--color-sidebar-muted);
+  }
+  .profile-screen-foot .btn-ghost:not(:disabled):hover {
+    background-color: var(--color-sidebar-hover);
+    color: #ffffff;
+  }
+
+  /* "Switch profile" is a <button> wearing .nav-link, so it needs the bits
+     an <a> gets for free. */
+  .sidebar-footer button.nav-link {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  /* ---------- The PIN sheet -------------------------------------------- */
+  /* A .dialog (feedback.css) with a keypad in it. */
+  .pin-dialog {
+    width: min(100% - 2rem, 22rem);
+    text-align: left;
+  }
+
+  .pin-dialog .dialog-head {
+    align-items: center;
+    padding-top: 1.25rem;
+  }
+
+  .pin-dialog-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+  }
+
+  .pin-dialog-role {
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+
+  .pin-dialog .dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .pinpad {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  /* The real field. Visually hidden rather than display:none so that
+     typing, autofill and screen readers all still work. */
+  .pin-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .pin-dots {
+    display: flex;
+    gap: 0.875rem;
+  }
+
+  .pin-dot {
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    background-color: var(--color-neutral-soft);
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .pin-dot[data-filled="true"] {
+    background-color: var(--color-primary);
+    box-shadow: none;
+  }
+
+  .pin-keys {
+    display: grid;
+    grid-template-columns: repeat(3, 3.75rem);
+    gap: 0.625rem;
+  }
+
+  .pin-key {
+    display: grid;
+    place-items: center;
+    height: 3.25rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+
+  .pin-key:not(:disabled):hover {
+    background-color: var(--color-sunken);
+  }
+  .pin-key:not(:disabled):active {
+    background-color: var(--color-neutral-soft);
+  }
+  .pin-key:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .pin-key svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .pin-confirm .code-input {
+    height: 2.75rem;
+    font-size: 1.125rem;
+  }
+
+  /* ---------- Reduced motion ------------------------------------------- */
+  @media (prefers-reduced-motion: reduce) {
+    .profile-tile,
+    .profile-avatar,
+    .pin-dot,
+    .pin-key {
+      transition: none;
+    }
+    .profile-tile:hover,
+    .profile-tile:focus-visible {
+      transform: none;
+    }
+  }
+
+  /* ---------- Larger screens ------------------------------------------- */
+  @media (width >= 48rem) {
+    .profile-grid {
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 10rem));
+      gap: 2rem 1.75rem;
+    }
+
+    .profile-avatar {
+      width: 7.5rem;
+      height: 7.5rem;
+      font-size: 2.25rem;
+    }
+
+    .profile-tile-name {
+      font-size: 1.0625rem;
+    }
+  }
+}

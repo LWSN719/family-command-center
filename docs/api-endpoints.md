@@ -23,7 +23,9 @@ The API is split into two tiers so work can be prioritized:
 - Base URL: `/api` (local: `http://localhost:8000/api`)
 - All requests and responses are JSON (`Content-Type: application/json`).
 - Authentication: DRF `TokenAuthentication`, sent as
-  `Authorization: Token <token>`.
+  `Authorization: Token <token>`. That token is the **active profile**.
+  Getting one takes two steps — a household login, then a profile PIN; see
+  [Authentication](#authentication-).
 - Collection routes are plural and trailing-slashed, per Django defaults.
 - List endpoints are paginated: `?page=`, `?page_size=`.
 - Timestamps are ISO 8601 in UTC. Calendar-facing dates are plain `YYYY-MM-DD`
@@ -67,61 +69,171 @@ Field-level validation errors use DRF's default shape:
 
 ## Authentication ✅
 
-DRF's built-in `rest_framework.authtoken`. One long-lived token per user,
-created at login and destroyed at logout. There is **no refresh endpoint** —
-tokens do not expire on a timer; logging out invalidates them.
+Signing in has **two steps**, Netflix-style: unlock the household, then
+pick a profile.
+
+```
+POST /api/auth/login/          household username + password
+   -> household_session  (opens the picker, and nothing else)
+GET  /api/auth/profiles/       X-Household-Session: <session>
+   -> the household's profiles
+POST /api/auth/profiles/7/select/   X-Household-Session + {"pin": "1379"}
+   -> token             (the ACTIVE PROFILE; every other endpoint uses it)
+```
+
+### Two credentials, two headers
+
+| Header | What it proves | What it opens |
+| --- | --- | --- |
+| `Authorization: Token <token>` | **who is using the app** — the active profile | everything; `request.user` is this profile and every permission is decided from it |
+| `X-Household-Session: <key>` | only that the household's password was entered | the three picker routes below, and nothing else |
+
+The split is the point of the design. The household session is **not** a
+user credential: no view outside the picker looks at that header, so
+holding one gives no access to missions, XP or any other data. While a
+child is using the app the browser holds a child's token and nothing more —
+there is no parent token sitting in `localStorage` for anyone to pick up.
+
+A household session is dropped after 30 days idle, or when the household
+signs out.
 
 | Method | Path | Purpose | Auth |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register/` | Create a user account | public |
-| POST | `/api/auth/login/` | Exchange credentials for a token | public |
-| POST | `/api/auth/logout/` | Invalidate the current token | any |
-| GET, PATCH | `/api/auth/me/` | Read or update the current user profile | any |
+| POST | `/api/auth/register/` | Create the household's first account | public |
+| POST | `/api/auth/login/` | Unlock the household | public |
+| GET | `/api/auth/profiles/` | The profile picker | household session |
+| POST | `/api/auth/profiles/{id}/select/` | PIN in, profile token out | household session |
+| POST | `/api/auth/profiles/{id}/set-pin/` | Give a profile its first PIN | household session |
+| POST | `/api/auth/switch-profile/` | Back to the picker, household intact | profile token |
+| POST | `/api/auth/logout/` | Sign out of the household completely | either, or neither |
+| GET, PATCH | `/api/auth/me/` | Read or update the active profile | profile token |
+| POST | `/api/members/{id}/pin/` | Set or reset a PIN from inside the app | profile token |
 
-**`POST /api/auth/login/`**
+### `POST /api/auth/login/`
 
 ```json
 { "username": "dad", "password": "..." }
 ```
 
-Register and login return the **same** shape, so the frontend can share one
-handler:
-
 ```json
 {
-  "token": "9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b",
-  "user": {
-    "id": 1,
-    "username": "dad",
-    "email": "dad@example.com",
-    "first_name": "Steve",
-    "last_name": "",
-    "role": "parent",
-    "household": { "id": 1, "name": "The Lawsons" },
-    "xp_total": 0,
-    "level": 1,
-    "avatar_color": "blue"
-  }
+  "household_session": "6f1c...",
+  "household": { "id": 1, "name": "The Lawsons" },
+  "profiles": [
+    {
+      "id": 1,
+      "display_name": "Steve Lawson",
+      "first_name": "Steve",
+      "last_name": "Lawson",
+      "role": "parent",
+      "avatar_color": "blue",
+      "has_pin": true,
+      "locked_for_seconds": 0
+    },
+    { "id": 4, "display_name": "Maya Lawson", "role": "child", "...": "..." }
+  ]
 }
 ```
 
-> Shipped change: this replaces the originally planned flat
-> `{token, user_id, role, household_id}`. The nested `user` is exactly what
-> `GET /api/auth/me/` returns, so login can seed the client's user store
-> without a follow-up request.
+No `token` and no `user`: **nobody is signed in as anybody** until a PIN is
+accepted. A profile tile carries only what is needed to draw it — no XP, no
+email, not even the internal username — because it is rendered before
+anyone has proved who they are.
 
 A failed login returns **401** with
-`{"detail": "Invalid username or password.", "code": "invalid_credentials"}`
-— identical for an unknown username and a wrong password, so the endpoint
-can't be used to enumerate accounts.
+`{"detail": "Invalid username or password.", "code": "invalid_credentials"}`.
+The same body comes back for an unknown username, a wrong password, **and a
+child account**, so the endpoint can neither enumerate accounts nor reveal
+which members are children.
 
-Every subsequent request sends:
+**Children cannot use this endpoint at all.** Profiles created from inside
+the app have no usable password, and the role check refuses any child
+account even if it still carries one from before this design.
 
+### `POST /api/auth/profiles/{id}/select/`
+
+```json
+{ "pin": "1379" }
 ```
-Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b
+
+```json
+{ "token": "9944b091...", "user": { "id": 1, "username": "dad", "...": "..." } }
 ```
 
-**`GET /api/auth/me/`** returns the user plus their membership context:
+`user` is exactly what `GET /api/auth/me/` returns, so the client can seed
+its store without a follow-up request.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | — | the PIN is not four digits |
+| 401 | `invalid_pin` | wrong; the body carries `attempts_remaining` |
+| 401 | `household_session_required` | missing, unknown or expired session |
+| 404 | `profile_not_found` | not a profile of this household |
+| 409 | `pin_not_set` | set one first (below) |
+| 429 | `pin_locked` | too many wrong PINs; `retry_after` in seconds |
+
+**Rate limiting.** Four digits is 10,000 possibilities, so online guessing
+is the attack that matters. A profile locks for **5 minutes after 5 wrong
+PINs**, and the household session as a whole locks for **15 minutes after
+15**, so guessing cannot be spread thinly across profiles. A locked profile
+refuses the *correct* PIN too, otherwise the lockout would only slow the
+guessing down. State lives in the cache, keyed per profile and per session.
+
+### `POST /api/auth/profiles/{id}/set-pin/`
+
+The carry-over path for accounts that existed before PINs, and for a parent
+who signed up without choosing one. It only ever *adds* a PIN — 409
+`pin_already_set` otherwise.
+
+```json
+{ "pin": "5150", "password": "..." }
+```
+
+`password` is that profile's own account password, and it is **always
+required**: a profile is claimed here only by proving it is yours.
+
+That makes this route **parent-only**, because a child profile has no
+password to prove itself with — a child target returns 409
+`parent_setup_required`. A child's first PIN is set *for* them by a
+signed-in parent at `POST /api/members/{id}/pin/`.
+
+The asymmetry is deliberate. Holding a household session only means someone
+typed the household password at some point; the device may have been
+unattended since. Letting that alone claim a PIN-less child profile would
+hand the first person to walk past a profile of their own, so PIN setup for
+children stays something a parent does on purpose, signed in.
+
+### `POST /api/members/{id}/pin/`
+
+Changing a PIN from inside the app, signed in.
+
+```json
+{ "pin": "8080", "current_pin": "2468" }
+```
+
+* **Yourself** — allowed, and `current_pin` is required if you have one.
+* **A parent resetting a child's** — allowed, no current PIN needed; that
+  is what a forgotten PIN needs. The lockout is cleared too.
+* **A parent resetting another parent's** — **403**. Two adults are peers;
+  letting one take over the other's profile would make the PIN meaningless
+  between them.
+
+### `POST /api/auth/switch-profile/`
+
+Revokes the active profile's token and returns `{household, profiles}`. The
+household session is deliberately left alive — that is the whole difference
+between switching and signing out. `POST /api/auth/logout/` destroys both,
+and accepts a request with no token so the picker's own sign-out works.
+
+### `POST /api/auth/register/`
+
+Creates the household's first parent: the one account that holds a username
+and password. Takes an optional four-digit `pin`, and returns
+`{token, household_session, user}` — signed straight in, because there is
+nothing yet for a picker to show. Everyone added afterwards is a
+PIN-protected profile under this login.
+
+### `GET /api/auth/me/` returns the active profile
 
 ```json
 {
@@ -133,23 +245,53 @@ Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b
   "household": { "id": 1, "name": "The Lawsons" },
   "avatar_color": "#4F46E5",
   "xp_total": 0,
-  "level": 1
+  "level": 1,
+  "has_pin": true
 }
 ```
 
-`household` is `null` until the user creates or joins one. `level` is derived
-from `xp_total`: level 1 starts at 0 XP, level 2 at 100, and every level
-after that is 150 XP wide (`user_app/leveling.py`).
+`household` is `null` until the user creates or joins one. `level` is
+derived from `xp_total`: level 1 starts at 0 XP, level 2 at 100, and every
+level after that is 150 XP wide (`user_app/leveling.py`).
 
 **`PATCH /api/auth/me/`** accepts `first_name`, `last_name`, `email`, and
-`avatar_color` only. `role`, `household`, `xp_total`, and `level` are
-read-only here — role and household are changed through the household member
-routes, and XP only moves through approved missions and redemptions.
+`avatar_color` only. `role`, `household`, `xp_total`, `has_pin` and `level`
+are read-only here — role and household are changed through the household
+member routes, XP only moves through approved missions and redemptions, and
+the PIN has its own route.
 
 Password change is **not** part of `PATCH /api/auth/me/` — it needs the
 current password and a dedicated route. Deferred to
 [Future features](#authentication-and-accounts); MVP users reset passwords
 through the Django admin.
+
+### Migrating an existing database
+
+`user_app/migrations/0004_retire_legacy_credentials` carries an old database
+over. No account, household, mission, XP event, reward or achievement is
+deleted, and every user id is preserved. What it retires is **credentials**,
+because each one is a way in that skips the new front door:
+
+* **Every auth token is revoked** — a parent's as much as a child's. A
+  token issued under the old design signs its holder straight into a
+  profile with no household password and no PIN, and tokens never expire on
+  a timer. Leaving even one alive means a browser that never meets the new
+  flow. Everyone signs in once more; nothing else changes.
+* **Child passwords become unusable.** Children have no login of their own
+  now; the login endpoint already refuses them, and this closes the second
+  door.
+
+Parents keep their usernames and passwords — those *become* the household's
+login. Nobody has a PIN until they set one, so every profile starts at
+`has_pin: false`:
+
+* a **parent** chooses their own at the picker, proving it with their
+  account password;
+* a **child's** is set for them by a signed-in parent at
+  `POST /api/members/{id}/pin/`.
+
+Reversing it is a no-op — a hash cannot be un-hashed and a revoked token
+cannot be un-revoked — so **take a database backup first**.
 
 ## Permissions and scoping ✅
 
@@ -194,6 +336,8 @@ Object-level checks (`has_object_permission`) back this up so a stray
 | Approve, deny, or fulfill a redemption | ✅ | ❌ |
 | Invite or remove household members | ✅ | ❌ |
 | Change another member's role | ✅ | ❌ |
+| Reset a child's profile PIN | ✅ | ❌ |
+| Change their own PIN (with the current one) | ✅ | ✅ |
 | Adjust XP manually | ✅ | ❌ |
 | View another member's XP, missions, achievements | ✅ | ❌ (own only) |
 
@@ -242,7 +386,7 @@ for but not built — see [Future features](#multi-household-support).
 | --- | --- | --- | --- |
 | GET, POST | `/api/households/` | List (0 or 1 result) or create a household | any / any |
 | GET, PATCH, DELETE | `/api/households/{id}/` | Retrieve, update, or delete a household | any / parent |
-| GET, POST | `/api/households/{id}/members/` | List members, or invite one | any / parent |
+| GET, POST | `/api/households/{id}/members/` | List members, or add a profile | any / parent |
 | GET, PATCH, DELETE | `/api/members/{id}/` | Manage a single member | `IsSelfOrParent` |
 | POST | `/api/households/join/` | Join an existing household with an invite code | any |
 
@@ -278,13 +422,29 @@ checked.
 
 **Shipped behaviour worth knowing:**
 
-- `POST /api/households/{id}/members/` creates the account outright
-  (`username`, `password`, `role`, optional name/email/colour) and returns the
-  member. There is no email invite flow in the MVP — a parent makes the child's
-  account and hands over the credentials, which is how a child account gets
-  created anyway.
+- `POST /api/households/{id}/members/` creates a **PIN-protected profile**,
+  not an account with credentials:
+
+  ```json
+  { "first_name": "Leo", "last_name": "Lawson", "pin": "4821",
+    "avatar_color": "orange", "role": "child" }
+  ```
+
+  `first_name` and `pin` are required. The backend generates an internal
+  username (`leo-lawson-3`: readable, for the admin and logs, never
+  something to type) and gives the account an **unusable password**, so the
+  profile exists only behind its PIN. Sending `username` or `password` for
+  a child is a **400** (`child_credentials_not_allowed`) rather than a
+  silently ignored field.
+
+  The one exception is a second parent who should also be able to open the
+  household's front door: pass `username` *and* `password` with
+  `role: "parent"` and they get real credentials as well as a PIN.
 - `POST /api/households/join/` sets the joiner's role to `child`; a parent can
-  promote them afterwards via `PATCH /api/members/{id}/`.
+  promote them afterwards via `PATCH /api/members/{id}/`. Note that a child
+  cannot use the household login, so an account that joins this way reaches
+  the app through the household's own login and its profile PIN from then
+  on.
 - Nobody can change **their own** role, parent included — that's what stops a
   child promoting themselves.
 - `DELETE /api/members/{id}/` **detaches** the member (sets `household` to

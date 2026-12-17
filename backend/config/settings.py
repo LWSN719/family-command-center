@@ -176,6 +176,16 @@ CSRF_TRUSTED_ORIGINS = [
 # browser never needs to send credentials cross-origin.
 CORS_ALLOW_CREDENTIALS = False
 
+# The household session travels in its own header rather than in
+# Authorization, which holds the active profile's token (see
+# user_app/sessions.py). corsheaders only allows the headers it is told
+# about, so the default list has to be extended with this one or every
+# profile-picker request fails preflight when the frontend is on another
+# origin.
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, "x-household-session")
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",

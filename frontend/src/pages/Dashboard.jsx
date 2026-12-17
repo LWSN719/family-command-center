@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
     CalendarDays,
     CloudSun,
@@ -15,6 +16,9 @@ import LocationSearch from "../components/LocationSearch";
 import WeatherWidget from "../components/WeatherWidget";
 import HolidayWidget from "../components/HolidayWidget";
 import CreateMissionForm from "../components/missions/CreateMissionForm";
+import MissionCard from "../components/missions/MissionCard";
+import AddChildForm from "../components/household/AddChildForm";
+import ResetPinForm from "../components/household/ResetPinForm";
 
 import {
     getHousehold,
@@ -23,31 +27,14 @@ import {
 } from "../services/householdService";
 
 import { getMissions } from "../services/missionService";
-
-const ROLE_LABEL = { parent: "Parent", child: "Child" };
+import {
+    ROLE_LABEL,
+    displayName,
+    initialsFor,
+} from "../utils/profile";
 
 function listOf(data) {
     return Array.isArray(data) ? data : (data?.results ?? []);
-}
-
-function initialsFor(person) {
-    const first = person.first_name?.trim();
-    const last = person.last_name?.trim();
-
-    if (first || last) {
-        return `${first?.[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase();
-    }
-
-    return person.username.slice(0, 2).toUpperCase();
-}
-
-function displayName(person) {
-    const full = [person.first_name, person.last_name]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
-
-    return full || person.username;
 }
 
 function greeting(hour) {
@@ -57,7 +44,8 @@ function greeting(hour) {
 }
 
 export default function Dashboard() {
-    const { user, logout } = useAuth();
+    const { user, logout, switchProfile } = useAuth();
+    const navigate = useNavigate();
 
     const [household, setHousehold] = useState(null);
     const [members, setMembers] = useState([]);
@@ -68,6 +56,9 @@ export default function Dashboard() {
     const [missionsLoading, setMissionsLoading] = useState(true);
     const [missionsError, setMissionsError] = useState("");
     const [showMissionForm, setShowMissionForm] = useState(false);
+    const [showAddChildForm, setShowAddChildForm] = useState(false);
+    // The child whose PIN a parent is resetting, if any.
+    const [resettingPinFor, setResettingPinFor] = useState(null);
 
     const householdId = user.household?.id;
 
@@ -128,8 +119,51 @@ export default function Dashboard() {
         day: "numeric",
     });
 
+    // Back to "Who's using the app?" with the household still unlocked.
+    const handleSwitchProfile = async () => {
+        await switchProfile();
+        navigate("/profiles", { replace: true });
+    };
+
+    const handleSignOut = async () => {
+        await logout();
+        navigate("/login", { replace: true });
+    };
+
+    const handleChildAdded = (child) => {
+        setMembers((prev) => [...prev, child]);
+
+        setHousehold((prev) =>
+            prev
+                ? {
+                    ...prev,
+                    member_count:
+                        (prev.member_count ?? members.length) + 1,
+                }
+                : prev
+        );
+    };
+
+    const handlePinReset = (member) => {
+        setMembers((previous) =>
+            previous.map((entry) =>
+                entry.id === member.id ? { ...entry, has_pin: true } : entry
+            )
+        );
+    };
+
     const handleMissionCreated = (mission) => {
         setMissions((prev) => [mission, ...prev]);
+    };
+
+    const handleMissionUpdated = (updatedMission) => {
+        setMissions((prev) =>
+            prev.map((mission) =>
+                mission.id === updatedMission.id
+                    ? updatedMission
+                    : mission
+            )
+        );
     };
 
     return (
@@ -143,11 +177,13 @@ export default function Dashboard() {
                 meta: ROLE_LABEL[user.role] ?? user.role,
             }}
             today={today}
+            onSwitchProfile={handleSwitchProfile}
             topbarActions={
                 <button
                     className="btn btn-ghost btn-icon"
-                    onClick={logout}
-                    aria-label="Sign out"
+                    onClick={handleSignOut}
+                    aria-label="Sign out of the household"
+                    title="Sign out of the household"
                 >
                     <LogOut />
                 </button>
@@ -209,40 +245,12 @@ export default function Dashboard() {
                         ) : missions.length ? (
                             <ul className="row-list">
                                 {missions.map((mission) => (
-                                    <li
-                                        className="row"
+                                    <MissionCard
                                         key={mission.id}
-                                    >
-                                        <div className="row-main">
-                                            <p className="row-title">
-                                                {mission.title}
-                                            </p>
-
-                                            {mission.description && (
-                                                <p className="row-meta">
-                                                    {mission.description}
-                                                </p>
-                                            )}
-
-                                            <p className="row-meta">
-                                                {mission.assignee_name ||
-                                                    "Unassigned"}
-                                            </p>
-
-                                            <p className="row-meta capitalize">
-                                                {mission.status?.replaceAll(
-                                                    "_",
-                                                    " "
-                                                )}
-                                            </p>
-                                        </div>
-
-                                        <div className="row-end">
-                                            <span className="xp">
-                                                {mission.xp_value} XP
-                                            </span>
-                                        </div>
-                                    </li>
+                                        mission={mission}
+                                        user={user}
+                                        onUpdated={handleMissionUpdated}
+                                    />
                                 ))}
                             </ul>
                         ) : (
@@ -274,6 +282,19 @@ export default function Dashboard() {
                                       }`
                                     : null}
                             </span>
+
+                            {user.role === "parent" && (
+                                <button
+                                    className="btn btn-primary"
+                                    onClick={() =>
+                                        setShowAddChildForm(true)
+                                    }
+                                    disabled={!householdId}
+                                >
+                                    <Plus size={18} />
+                                    Add Child
+                                </button>
+                            )}
                         </header>
 
                         {members.length ? (
@@ -309,6 +330,29 @@ export default function Dashboard() {
                                                     Lv {member.level}
                                                 </span>
                                             )}
+
+                                            {/* A parent can give a child a
+                                                new PIN when they forget
+                                                theirs. The backend checks
+                                                the role; this only offers
+                                                it where it will work. */}
+                                            {user.role === "parent" &&
+                                                member.role === "child" && (
+                                                    <button
+                                                        className="btn btn-ghost btn-sm"
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setResettingPinFor(
+                                                                member
+                                                            )
+                                                        }
+                                                    >
+                                                        <KeyRound size={16} />
+                                                        {member.has_pin
+                                                            ? "Reset PIN"
+                                                            : "Set PIN"}
+                                                    </button>
+                                                )}
                                         </div>
                                     </li>
                                 ))}
@@ -417,6 +461,22 @@ export default function Dashboard() {
                     )}
                 </div>
             </div>
+
+            {showAddChildForm && householdId && user.role === "parent" && (
+                <AddChildForm
+                    householdId={householdId}
+                    onClose={() => setShowAddChildForm(false)}
+                    onSuccess={handleChildAdded}
+                />
+            )}
+
+            {resettingPinFor && (
+                <ResetPinForm
+                    member={resettingPinFor}
+                    onClose={() => setResettingPinFor(null)}
+                    onSuccess={handlePinReset}
+                />
+            )}
 
             {showMissionForm && (
                 <CreateMissionForm

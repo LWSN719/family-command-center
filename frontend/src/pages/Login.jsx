@@ -6,7 +6,7 @@ import AuthLayout from "../layouts/AuthLayout.jsx";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
-    const { login } = useAuth();
+    const { loginHousehold } = useAuth();
     const navigate = useNavigate();
 
     const [username, setUsername] = useState("");
@@ -20,8 +20,10 @@ export default function Login() {
         setLoading(true);
 
         try {
-            await login({ username, password });
-            navigate("/dashboard", { replace: true });
+            // Step one only: this unlocks the household and lands on the
+            // profile picker. Nobody is signed in as anybody yet.
+            await loginHousehold({ username, password });
+            navigate("/profiles", { replace: true });
         } catch (err) {
             setError(
                 err.response?.data?.detail ?? "Login failed. Please try again."
@@ -35,7 +37,7 @@ export default function Login() {
         <AuthLayout>
             <h1 className="auth-title">Welcome back</h1>
             <p className="auth-sub">
-                Sign in to see today&apos;s missions and plans.
+                Sign in to your household, then pick your profile.
             </p>
 
             {error && (
@@ -47,7 +49,7 @@ export default function Login() {
             <form className="form" onSubmit={handleSubmit}>
                 <div className="field">
                     <label className="field-label" htmlFor="login-username">
-                        Username
+                        Household username
                     </label>
                     <input
                         className="input"
@@ -62,7 +64,7 @@ export default function Login() {
 
                 <div className="field">
                     <label className="field-label" htmlFor="login-password">
-                        Password
+                        Household password
                     </label>
                     <input
                         className="input"
@@ -84,6 +86,11 @@ export default function Login() {
                     <LogIn /> {loading ? "Signing in…" : "Sign in"}
                 </button>
             </form>
+
+            <p className="field-hint">
+                Children don&apos;t sign in here. One household login, then
+                each person opens their own profile with a PIN.
+            </p>
 
             <p className="auth-switch">
                 New here?{" "}

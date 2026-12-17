@@ -36,3 +36,38 @@ export const getMemberXp = async (id) => {
     const response = await api.get(`members/${id}/xp/`);
     return response.data;
 };
+
+/**
+ * Create a child profile under this household.
+ *
+ * `childData` is `{ first_name, last_name?, pin, avatar_color? }`. No
+ * username and no password: the backend generates an internal username and
+ * leaves the account without a usable password, so the profile exists only
+ * behind its PIN.
+ */
+export const addChild = async (householdId, childData) => {
+    const response = await api.post(
+        `households/${householdId}/members/`,
+        {
+            ...childData,
+            role: "child",
+        }
+    );
+
+    return response.data;
+};
+
+/**
+ * Set or reset a member's PIN from inside the app.
+ *
+ * A parent may reset any child's PIN without knowing the old one -- that
+ * is what a forgotten PIN needs. Changing your own requires `current_pin`.
+ */
+export const setMemberPin = async (memberId, { pin, currentPin }) => {
+    const response = await api.post(`members/${memberId}/pin/`, {
+        pin,
+        ...(currentPin ? { current_pin: currentPin } : {}),
+    });
+
+    return response.data;
+};
