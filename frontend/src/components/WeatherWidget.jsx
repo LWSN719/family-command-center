@@ -28,17 +28,38 @@ export default function WeatherWidget({ refreshKey }) {
         loadWeather();
     }, [refreshKey]);
 
-    if (loading) return <p>Loading weather...</p>;
-    if (error) return <p>{error}</p>;
+    if (loading) {
+        return (
+            <div className="weather-widget" aria-busy="true">
+                <span className="placeholder placeholder-title w-20" />
+                <span className="placeholder w-16" />
+            </div>
+        );
+    }
+
+    if (error) return <p className="widget-note">{error}</p>;
     if (!weather) return null;
 
     return (
         <div className="weather-widget">
-            <h3>{weather.location.label}</h3>
-            <h1>{Math.round(weather.temperature)}°F</h1>
-            <p>{weather.condition}</p>
-            <p>Feels like {Math.round(weather.apparent_temperature)}°F</p>
-            {weather.stale && <small>Showing last available weather</small>}
+            <p className="weather-temp">
+                {Math.round(weather.temperature)}
+                <span className="weather-unit">°F</span>
+            </p>
+
+            <div className="weather-detail">
+                <p className="weather-condition">{weather.condition}</p>
+
+                <p className="widget-note">
+                    Feels like {Math.round(weather.apparent_temperature)}°F
+                </p>
+
+                <p className="widget-note">{weather.location.label}</p>
+
+                {weather.stale && (
+                    <p className="widget-note">Last known reading</p>
+                )}
+            </div>
         </div>
     );
 }

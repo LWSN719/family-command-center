@@ -1,0 +1,208 @@
+/* =========================================================================
+   DASHBOARD
+   -------------------------------------------------------------------------
+   Two different screens, because a parent and a child open this app for
+   opposite reasons.
+
+   A PARENT runs the household: who is in it, what is waiting on them, what
+   is outstanding. Their dashboard leads with the roster and the approval
+   queue -- the work only they can do.
+
+   A CHILD plays it: how far through the level am I, what can I do next,
+   what can I afford. Their dashboard leads with their own standing.
+
+   Neither gets a wall of identical cards. Figures are set as a strip,
+   people as a roster, work as cards, ambient information as a quiet aside.
+   ========================================================================= */
+
+@layer components {
+  /* ---------- The page masthead ----------------------------------------- */
+  .deck-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .deck-eyebrow {
+    display: block;
+    margin-bottom: 0.375rem;
+    color: var(--color-ink-subtle);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .deck-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3.4vw, 2.625rem);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
+
+  /* ---------- Status strip ---------------------------------------------- */
+  /* Household figures, set as one band of numbers divided by hairlines --
+     NOT four cards. A card around a single number is packaging with
+     nothing in it. */
+  .status-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    box-shadow: var(--edge-top);
+    overflow: hidden;
+  }
+
+  .status-figure {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 1.125rem;
+    border-left: 1px solid var(--color-line);
+  }
+  .status-figure:first-child { border-left: 0; }
+
+  .status-figure-value {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .status-figure-value[data-xp="true"] { color: var(--color-xp); }
+  .status-figure-value[data-alert="true"] { color: var(--color-xp); }
+
+  .status-figure-label {
+    color: var(--color-ink-subtle);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ---------- Deck grid -------------------------------------------------- */
+  /* Main column plus an aside. At very wide sizes the main column splits
+     again rather than letting a single list run to 1400px. */
+  .deck {
+    display: grid;
+    gap: var(--gap);
+    align-items: start;
+  }
+
+  @media (width >= 64rem) {
+    .deck {
+      grid-template-columns: minmax(0, 1fr) minmax(17rem, 20rem);
+    }
+  }
+  @media (width >= 100rem) {
+    .deck {
+      grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
+    }
+  }
+
+  /* ---------- Aside ------------------------------------------------------ */
+  /* Ambient information: weather, holidays, the invite code. It shares one
+     surface with hairlines between, so it reads as a margin note rather
+     than as four competing cards. */
+  .aside-stack {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    box-shadow: var(--edge-top);
+    overflow: hidden;
+  }
+  .aside-block {
+    padding: 1rem 1.125rem;
+  }
+  .aside-block + .aside-block {
+    border-top: 1px solid var(--color-line);
+  }
+  .aside-label {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    margin-bottom: 0.75rem;
+    color: var(--color-ink-subtle);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .aside-label svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  /* ---------- Block heading ---------------------------------------------- */
+  /* Replaces the binder-tab underline with something quieter and more
+     typographic: a rule that runs to the end of the line, with the title
+     sitting on it. */
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  .block-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .block-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  .block-title svg {
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-ink-subtle);
+  }
+
+  /* A count that belongs to the heading, not a decorative badge. */
+  .block-count {
+    padding: 0.0625rem 0.4375rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-neutral-soft);
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .block-count[data-alert="true"] {
+    background-color: var(--color-xp);
+    color: var(--color-xp-ink);
+  }
+
+  .block-rule {
+    flex: 1;
+    height: 1px;
+    min-width: 1rem;
+    background-color: var(--color-line);
+  }
+
+  /* ---------- Call-out --------------------------------------------------- */
+  /* The parent's queue when it is empty, and the child's "nothing to do".
+     Lighter than .empty: no dashed box, just a line of type. */
+  .quiet {
+    padding: 1.25rem 0;
+    color: var(--color-ink-subtle);
+    font-size: 0.875rem;
+  }
+}

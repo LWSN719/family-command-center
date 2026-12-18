@@ -32,10 +32,25 @@
 
   .section-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.75rem;
     margin-bottom: 0.75rem;
     border-bottom: 1px solid var(--color-line);
+  }
+
+  /* Whatever follows the title is trailing content -- a count, a button,
+     a .section-actions group -- so it goes to the far end. Without this
+     every header has to wrap its button in .section-actions by hand, and
+     a header that forgets reads as a title with something stuck to it.
+     Only the FIRST such element gets the margin; later ones sit beside it. */
+  .section-head > .section-title + * {
+    margin-left: auto;
+  }
+
+  /* A trailing control should sit on the rule, not float above it. */
+  .section-head > .btn {
+    margin-bottom: 0.375rem;
   }
 
   .section-title {
@@ -67,6 +82,37 @@
     gap: 0.25rem;
     margin-left: auto;
     padding-bottom: 0.375rem;
+  }
+
+  /* ---------- Subsection ----------------------------------------------- */
+  /* Two or three related readouts that belong on ONE surface.
+
+     Giving every small piece of information its own headed card is the
+     fastest way to make a considered page look generated: four identical
+     boxes down a rail, each with an icon and a title, none more important
+     than the next. A subsection keeps the grouping and the labels but
+     spends one border on all of them, and the hairline between does the
+     separating.
+
+     <section class="section tone-neutral">
+       <header class="section-head"><h2 class="section-title">Today</h2></header>
+       <div class="subsection"><h3 class="subsection-title">Weather</h3> ... </div>
+       <div class="subsection"><h3 class="subsection-title">Holidays</h3> ... </div>
+     </section> */
+  .subsection + .subsection {
+    margin-top: 0.875rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--color-line);
+  }
+
+  .subsection-title {
+    margin-bottom: 0.5rem;
+    color: var(--color-ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
   }
 
   /* ---------- Panel ---------------------------------------------------- */

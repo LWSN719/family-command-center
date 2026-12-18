@@ -24,28 +24,39 @@ export default function HolidayWidget({ refreshKey }) {
         loadHolidays();
     }, [refreshKey]);
 
-    if (loading) return <p>Loading holidays...</p>;
-    if (error) return <p>{error}</p>;
-    if (!holidays.length) return <p>No upcoming holidays.</p>;
+    if (loading) {
+        return (
+            <div className="holiday-widget" aria-busy="true">
+                <span className="placeholder w-full" />
+                <span className="placeholder w-24" />
+            </div>
+        );
+    }
+
+    if (error) return <p className="widget-note">{error}</p>;
+
+    if (!holidays.length) {
+        return <p className="widget-note">Nothing in the next few weeks.</p>;
+    }
+
+    const awayLabel = (days) =>
+        days === 0 ? "Today" : days === 1 ? "Tomorrow" : `${days}d`;
 
     return (
-        <div className="holiday-widget">
-            {holidays.map((holiday, idx) => (
-                <div
+        <ul className="holiday-widget">
+            {holidays.map((holiday, index) => (
+                <li
                     className="holiday-item"
-                    key={`${holiday.date}-${idx}`}
+                    key={`${holiday.date}-${index}`}
+                    data-soon={holiday.days_away <= 1 ? "true" : undefined}
                 >
-                    <h4>{holiday.name}</h4>
-                    <p>{holiday.date}</p>
-                    <small>
-                        {holiday.days_away === 0
-                            ? "Today"
-                            : holiday.days_away === 1
-                            ? "Tomorrow"
-                            : `${holiday.days_away} days away`}
-                    </small>
-                </div>
+                    <span className="holiday-name">{holiday.name}</span>
+
+                    <span className="holiday-away">
+                        {awayLabel(holiday.days_away)}
+                    </span>
+                </li>
             ))}
-        </div>
+        </ul>
     );
 }

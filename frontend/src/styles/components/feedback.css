@@ -148,13 +148,139 @@
     margin-top: 1rem;
   }
 
-  /* ---------- Loading placeholder -------------------------------------- */
-  /* Static grey block standing in for text while data loads.
+  /* ---------- Loading -------------------------------------------------- */
+  /* A loading state is NOT an empty state. .empty is dashed and says
+     "there is nothing here"; using it while data is in flight tells the
+     reader the wrong thing and then flashes real content into a box that
+     claimed to be empty. Use a skeleton instead: it holds the shape the
+     content will take, so the page does not jump when it arrives.
+
+     <ul class="skeleton-list" aria-hidden="true">
+       <li class="skeleton-row">
+         <span class="placeholder placeholder-avatar"></span>
+         <span class="placeholder" style={{ width: '45%' }}></span>
+       </li>
+     </ul>
+
+     Pair it with a visually-hidden live region so it is announced once,
+     rather than read out as a pile of empty list items:
+     <p class="sr-only" role="status">Loading missions</p> */
+
+  /* Static block standing in for text while data loads.
      <span class="placeholder" style={{ width: '60%' }} /> */
   .placeholder {
     display: block;
     height: 0.875rem;
     border-radius: var(--radius-sm);
     background-color: var(--color-neutral-soft);
+  }
+
+  /* A slow, low-contrast sweep. Deliberately subtle: this is a waiting
+     state, not an animation to watch. */
+  .placeholder-pulse,
+  .skeleton-list .placeholder {
+    animation: placeholder-pulse 1.6s var(--ease-standard) infinite;
+  }
+  @keyframes placeholder-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+
+  .placeholder-avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    border-radius: 50%;
+  }
+
+  .placeholder-title {
+    height: 1rem;
+  }
+
+  /* Mirrors .row-list / .mission-list so the skeleton occupies the same
+     frame the real list will, down to the dividers. */
+  .skeleton-list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    overflow: hidden;
+  }
+  .skeleton-list > .skeleton-row + .skeleton-row {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.875rem 1rem;
+    min-height: 3.75rem;
+  }
+
+  /* The text column of a row: two lines, the second shorter. */
+  .skeleton-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+  }
+  .skeleton-lines > .placeholder:last-child {
+    width: 40%;
+    height: 0.75rem;
+  }
+
+  /* Staggered so the sweep reads as one list settling, not as rows
+     blinking in unison. */
+  .skeleton-list > .skeleton-row:nth-child(2) .placeholder {
+    animation-delay: 0.12s;
+  }
+  .skeleton-list > .skeleton-row:nth-child(3) .placeholder {
+    animation-delay: 0.24s;
+  }
+  .skeleton-list > .skeleton-row:nth-child(4) .placeholder {
+    animation-delay: 0.36s;
+  }
+
+  /* The same idea for a grid of cards (the reward store). Matches
+     .reward-grid's track sizing so the real cards land where the
+     placeholders were. */
+  .skeleton-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  }
+
+  .skeleton-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 1rem;
+    min-height: 9rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+  }
+  .skeleton-card .placeholder {
+    animation: placeholder-pulse 1.6s var(--ease-standard) infinite;
+  }
+  .skeleton-card > .placeholder:last-child {
+    margin-top: auto;
+    width: 35%;
+  }
+  .skeleton-grid > .skeleton-card:nth-child(2) .placeholder { animation-delay: 0.12s; }
+  .skeleton-grid > .skeleton-card:nth-child(3) .placeholder { animation-delay: 0.24s; }
+  .skeleton-grid > .skeleton-card:nth-child(4) .placeholder { animation-delay: 0.36s; }
+
+  /* A skeleton is motion with no information in it, so it is one of the
+     first things to drop when motion is unwelcome. The shape stays. */
+  @media (prefers-reduced-motion: reduce) {
+    .placeholder-pulse,
+    .skeleton-list .placeholder,
+    .skeleton-card .placeholder {
+      animation: none;
+    }
   }
 }

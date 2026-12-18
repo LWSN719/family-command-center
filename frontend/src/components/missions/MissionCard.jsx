@@ -1,13 +1,55 @@
 import { useState } from "react";
-import { CheckCircle, XCircle } from "lucide-react";
+import {
+    AlertTriangle,
+    Check,
+    Clock,
+    Pencil,
+    Trash2,
+    Undo2,
+} from "lucide-react";
 
 import {
-    completeMission,
     approveMission,
+    completeMission,
     rejectMission,
 } from "../../services/missionService";
+import { initialsFor } from "../../utils/profile";
 
-export default function MissionCard({ mission, user, onUpdated }) {
+const STATUS_LABELS = {
+    assigned: "To do",
+    pending_approval: "Waiting for approval",
+    approved: "Approved",
+    rejected: "Sent back",
+    expired: "Expired",
+};
+
+/**
+ * One mission in the list.
+ *
+ * Uses the .mission classes from styles/features/missions.css, which take
+ * the API's status value straight through as data-status and colour the
+ * rail from it. That is the same treatment the dashboard and wall display
+ * use, so a mission looks the same everywhere.
+ *
+ * The button rules below mirror mission_app/views.py exactly:
+ *   complete  the assignee, or any parent; not once it is pending or done
+ *   approve   a parent, on a pending mission, who did NOT complete it
+ *   reject    a parent, on a pending mission
+ *   edit/del  a parent, any time
+ *
+ * The approve rule is the subtle one. The API refuses self-approval on
+ * (completed_by or assignee), so this reads completed_by -- a parent who
+ * ticked off a child's mission may not then approve their own tick.
+ */
+export default function MissionCard({
+    mission,
+    user,
+    members = [],
+    onUpdated,
+    onDeleted,
+    onEdit,
+    onXpAwarded,
+}) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [showRejectForm, setShowRejectForm] = useState(false);
@@ -16,204 +58,263 @@ export default function MissionCard({ mission, user, onUpdated }) {
     const isParent = user.role === "parent";
     const isAssignee = mission.assignee === user.id;
     const isPending = mission.status === "pending_approval";
+    const isApproved = mission.status === "approved";
 
     const canComplete =
         ["assigned", "rejected"].includes(mission.status) &&
         mission.assignee != null &&
         (isAssignee || isParent);
 
+    // Whoever pressed "done" is the one who may not approve it.
+    const completer = mission.completed_by ?? mission.assignee;
     const canApprove =
-        isParent &&
-        isPending &&
-        mission.assignee != null &&
-        (mission.completed_by ?? mission.assignee) !== user.id;
+        isParent && isPending && mission.assignee != null && completer !== user.id;
 
     const canReject = isParent && isPending;
 
-    const handleComplete = async () => {
+    const overdue =
+        mission.due_at &&
+        !isApproved &&
+        new Date(mission.due_at) < new Date();
+
+    const assignedMember = members.find(
+        (member) => member.id === mission.assignee
+    );
+
+    const run = async (work, fallback) => {
         setLoading(true);
         setError("");
 
         try {
-            const updatedMission = await completeMission(mission.id);
-            onUpdated(updatedMission);
+            await work();
         } catch (err) {
-            setError(
-                err.response?.data?.detail ||
-                "Unable to complete mission."
-            );
+            setError(err.response?.data?.detail || fallback);
         } finally {
             setLoading(false);
         }
     };
 
-    const handleApprove = async () => {
-        setLoading(true);
-        setError("");
+    const handleComplete = () =>
+        run(
+            async () => onUpdated(await completeMission(mission.id)),
+            "Unable to mark this done."
+        );
 
-        try {
+    const handleApprove = () =>
+        run(async () => {
+            // Approving is what awards the XP; the response carries the
+            // assignee's new totals and any badge it unlocked.
             const result = await approveMission(mission.id);
-            onUpdated(result.mission, true);
-        } catch (err) {
-            setError(
-                err.response?.data?.detail ||
-                "Unable to approve mission."
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
+            onUpdated(result.mission);
+            onXpAwarded?.(result);
+        }, "Unable to approve this mission.");
 
-    const handleReject = async (event) => {
+    const handleReject = (event) => {
         event.preventDefault();
-        setLoading(true);
-        setError("");
 
-        try {
-            const updatedMission = await rejectMission(
-                mission.id,
-                rejectionNote
-            );
-
-            onUpdated(updatedMission);
+        return run(async () => {
+            onUpdated(await rejectMission(mission.id, rejectionNote));
             setShowRejectForm(false);
             setRejectionNote("");
-        } catch (err) {
-            setError(
-                err.response?.data?.detail ||
-                "Unable to reject mission."
-            );
-        } finally {
-            setLoading(false);
-        }
+        }, "Unable to send this back.");
     };
 
+    const dueLabel = mission.due_at
+        ? new Date(mission.due_at).toLocaleString(undefined, {
+              weekday: "short",
+              hour: "numeric",
+              minute: "2-digit",
+          })
+        : "";
+
     return (
-        <li className="row">
-            <div className="row-main">
-                <p className="row-title">
-                    {mission.title}
-                </p>
+        <li
+            className="mission"
+            data-status={mission.status}
+            data-overdue={overdue ? "true" : undefined}
+        >
+            {canComplete ? (
+                <button
+                    className="mission-check"
+                    type="button"
+                    onClick={handleComplete}
+                    disabled={loading}
+                    aria-label={`Mark "${mission.title}" done`}
+                    title="Mark done"
+                >
+                    <Check aria-hidden="true" />
+                </button>
+            ) : (
+                <span className="mission-check" aria-hidden="true">
+                    <Check />
+                </span>
+            )}
+
+            <div className="mission-main">
+                <p className="mission-title">{mission.title}</p>
 
                 {mission.description && (
-                    <p className="row-meta">
-                        {mission.description}
-                    </p>
+                    <p className="mission-desc">{mission.description}</p>
                 )}
 
-                <p className="row-meta">
-                    {mission.assignee_name || "Unassigned"}
-                </p>
+                <div className="mission-meta">
+                    {mission.assignee_name ? (
+                        <span className="member">
+                            <span
+                                className="avatar avatar-xs"
+                                data-color={assignedMember?.avatar_color}
+                                aria-hidden="true"
+                            >
+                                {initialsFor(
+                                    assignedMember ?? {
+                                        first_name: mission.assignee_name,
+                                    }
+                                )}
+                            </span>
+                            {mission.assignee_name}
+                        </span>
+                    ) : (
+                        <span className="chip">Unassigned</span>
+                    )}
 
-                <p className="row-meta capitalize">
-                    {mission.status.replaceAll("_", " ")}
-                </p>
+                    {mission.status !== "assigned" && (
+                        <span className="status" data-status={mission.status}>
+                            {STATUS_LABELS[mission.status] ?? mission.status}
+                        </span>
+                    )}
 
-                {mission.due_at && (
-                    <p className="row-meta">
-                        Due: {new Date(mission.due_at).toLocaleString()}
-                    </p>
-                )}
+                    {mission.tag && (
+                        <span className="chip">{mission.tag}</span>
+                    )}
+
+                    {dueLabel && (
+                        <span className="mission-due">
+                            <Clock aria-hidden="true" />
+                            {overdue ? `Overdue — ${dueLabel}` : dueLabel}
+                        </span>
+                    )}
+                </div>
 
                 {mission.rejection_note && (
-                    <p className="text-sm text-red-600">
+                    <p className="mission-note">
+                        <AlertTriangle aria-hidden="true" />
                         {mission.rejection_note}
                     </p>
                 )}
 
-                {isPending && (
-                    <p className="text-sm text-amber-600">
-                        Waiting for parent approval
-                    </p>
-                )}
-
-                {mission.status === "approved" && (
-                    <p className="text-sm text-green-600">
-                        Mission approved!
+                {error && (
+                    <p className="mission-note" role="alert">
+                        <AlertTriangle aria-hidden="true" />
+                        {error}
                     </p>
                 )}
 
                 {showRejectForm && canReject && (
-                    <form
-                        onSubmit={handleReject}
-                        className="mt-3 space-y-2"
-                    >
-                        <textarea
-                            value={rejectionNote}
-                            onChange={(event) =>
-                                setRejectionNote(event.target.value)
-                            }
-                            placeholder="What needs to be fixed?"
-                            className="w-full rounded-lg border p-2"
-                            maxLength={500}
-                            required
-                        />
-
-                        <div className="flex gap-2">
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="btn btn-primary"
+                    <form className="form" onSubmit={handleReject}>
+                        <div className="field">
+                            <label
+                                className="field-label"
+                                htmlFor={`reject-${mission.id}`}
                             >
-                                Send Back
+                                What needs another go?
+                            </label>
+                            <textarea
+                                className="input"
+                                id={`reject-${mission.id}`}
+                                rows={2}
+                                value={rejectionNote}
+                                onChange={(event) =>
+                                    setRejectionNote(event.target.value)
+                                }
+                                maxLength={500}
+                                required
+                            />
+                        </div>
+
+                        <div className="btn-row">
+                            <button
+                                className="btn btn-ghost"
+                                type="button"
+                                onClick={() => setShowRejectForm(false)}
+                                disabled={loading}
+                            >
+                                Cancel
                             </button>
 
                             <button
-                                type="button"
+                                className="btn btn-primary"
+                                type="submit"
                                 disabled={loading}
-                                onClick={() => setShowRejectForm(false)}
-                                className="btn btn-ghost"
                             >
-                                Cancel
+                                <Undo2 size={16} />
+                                Send back
                             </button>
                         </div>
                     </form>
                 )}
 
-                {error && (
-                    <p className="text-sm text-red-600">
-                        {error}
-                    </p>
+                {(canApprove || (canReject && !showRejectForm) || isParent) && (
+                    <div className="mission-actions">
+                        {canApprove && (
+                            <button
+                                className="btn btn-primary btn-sm"
+                                type="button"
+                                onClick={handleApprove}
+                                disabled={loading}
+                            >
+                                <Check size={16} />
+                                Approve
+                            </button>
+                        )}
+
+                        {canReject && !showRejectForm && (
+                            <button
+                                className="btn btn-danger btn-sm"
+                                type="button"
+                                onClick={() => setShowRejectForm(true)}
+                                disabled={loading}
+                            >
+                                <Undo2 size={16} />
+                                Send back
+                            </button>
+                        )}
+
+                        {isParent && onEdit && (
+                            <button
+                                className="btn btn-ghost btn-sm"
+                                type="button"
+                                onClick={() => onEdit(mission)}
+                                disabled={loading}
+                            >
+                                <Pencil size={16} />
+                                Edit
+                            </button>
+                        )}
+
+                        {isParent && onDeleted && (
+                            <button
+                                className="btn btn-danger btn-sm"
+                                type="button"
+                                onClick={() => onDeleted(mission)}
+                                disabled={loading}
+                            >
+                                <Trash2 size={16} />
+                                Delete
+                            </button>
+                        )}
+                    </div>
                 )}
+
             </div>
 
-            <div className="row-end">
-                <span className="xp">
-                    {mission.xp_value} XP
-                </span>
-
-                {canComplete && (
-                    <button
-                        className="btn btn-primary"
-                        onClick={handleComplete}
-                        disabled={loading}
-                    >
-                        <CheckCircle size={16} />
-                        Complete
-                    </button>
-                )}
-
-                {canApprove && (
-                    <button
-                        className="btn btn-primary"
-                        onClick={handleApprove}
-                        disabled={loading}
-                    >
-                        <CheckCircle size={16} />
-                        Approve
-                    </button>
-                )}
-
-                {canReject && !showRejectForm && (
-                    <button
-                        className="btn btn-ghost text-red-600"
-                        onClick={() => setShowRejectForm(true)}
-                        disabled={loading}
-                    >
-                        <XCircle size={16} />
-                        Reject
-                    </button>
-                )}
+            <div className="mission-end">
+                <data
+                    className="xp-coin"
+                    value={mission.xp_value}
+                    title={`${mission.xp_value} XP`}
+                >
+                    {mission.xp_value}
+                </data>
             </div>
         </li>
     );

@@ -1,0 +1,241 @@
+/* =========================================================================
+   PROGRESSION -- the level ring, XP coin and roster
+   -------------------------------------------------------------------------
+   The app's one piece of game iconography, and the thing that ties the
+   household screen to the RPG idea. A member is never just a name and a
+   circle: the circle itself carries how far through their level they are.
+
+   The ring is a conic-gradient sweep, which is a chart, not decoration --
+   one property, exact to the degree, and it costs nothing to draw.
+
+     <span class="ring" style={{ '--p': 0.62 }}>
+       <span class="avatar" data-color="green">MR</span>
+       <span class="ring-level">4</span>
+     </span>
+
+   --p is progress into the level, 0..1. Sizes: .ring-sm .ring-lg .ring-xl.
+   ========================================================================= */
+
+@layer components {
+  .ring {
+    --p: 0;
+    --ring-size: 3.25rem;
+    --ring-width: 3px;
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: var(--ring-size);
+    height: var(--ring-size);
+    flex: none;
+  }
+
+  /* The sweep lives on a pseudo-element, NOT on .ring itself: a mask
+     clips every descendant, so masking the container would erase the
+     avatar sitting inside it. */
+  .ring::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+      conic-gradient(
+        from -90deg,
+        var(--color-xp) calc(var(--p) * 360deg),
+        transparent 0
+      ),
+      var(--color-track);
+    -webkit-mask: radial-gradient(
+      farthest-side,
+      transparent calc(100% - var(--ring-width)),
+      #000 calc(100% - var(--ring-width))
+    );
+    mask: radial-gradient(
+      farthest-side,
+      transparent calc(100% - var(--ring-width)),
+      #000 calc(100% - var(--ring-width))
+    );
+  }
+
+  /* Sits inside the rim with a hairline of breathing room. */
+  .ring > .avatar {
+    width: calc(100% - (var(--ring-width) + 3px) * 2);
+    height: calc(100% - (var(--ring-width) + 3px) * 2);
+    font-size: calc(var(--ring-size) * 0.3);
+  }
+
+  /* Wrapper so the ring's mask never clips the level badge. */
+  .ring-wrap {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+  }
+
+  .ring-level {
+    position: absolute;
+    right: -0.125rem;
+    bottom: -0.125rem;
+    z-index: 1;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.25rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-xp);
+    color: var(--color-xp-ink);
+    font-family: var(--font-display);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ring-sm { --ring-size: 2.25rem; --ring-width: 2px; }
+  .ring-lg { --ring-size: 4.5rem; --ring-width: 4px; }
+  .ring-xl { --ring-size: 7rem; --ring-width: 5px; }
+
+  .ring-lg + .ring-level,
+  .ring-xl + .ring-level {
+    min-width: 1.625rem;
+    height: 1.625rem;
+    font-size: 0.875rem;
+    line-height: 1.625rem;
+  }
+
+  /* ---------- Roster ---------------------------------------------------- */
+  /* The household, as a party. One row per member: ring, name, progress.
+     This is the parent's view -- the API withholds other members' XP from
+     a child, so the bar and numbers simply do not render for them. */
+  .roster {
+    display: flex;
+    flex-direction: column;
+  }
+  .roster > .roster-member + .roster-member {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .roster-member {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.875rem 0;
+  }
+
+  .roster-main { min-width: 0; }
+
+  .roster-name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .roster-role {
+    color: var(--color-ink-subtle);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  /* The thin progress line under a name. Deliberately not a .meter: it is
+     a sparkline, not a gauge, and it should not pull focus from the ring. */
+  .roster-bar {
+    position: relative;
+    height: 3px;
+    margin-top: 0.5rem;
+    border-radius: 2px;
+    background-color: var(--color-track);
+    overflow: hidden;
+  }
+  .roster-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--p, 0) * 100%);
+    background-color: var(--color-xp);
+  }
+
+  .roster-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.125rem;
+    text-align: right;
+  }
+
+  .roster-xp {
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    color: var(--color-xp);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+
+  .roster-next {
+    color: var(--color-ink-subtle);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Hero progression (a child's own standing) ----------------- */
+  /* One member, large. The child's dashboard opens on this rather than on
+     a list, because their own progress IS their dashboard. */
+  .hero-progress {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-xl);
+    background-color: var(--color-surface);
+    box-shadow: var(--edge-top);
+  }
+
+  .hero-figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 1.75rem;
+  }
+
+  .hero-figure {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .hero-figure-value {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .hero-figure-value[data-xp] { color: var(--color-xp); }
+
+  .hero-figure-label {
+    color: var(--color-ink-subtle);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hero-track {
+    margin-top: 1rem;
+  }
+
+  @media (width < 48rem) {
+    .hero-progress {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      text-align: center;
+    }
+    .hero-figures { justify-content: center; }
+  }
+}

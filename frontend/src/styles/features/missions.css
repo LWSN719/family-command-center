@@ -1,9 +1,10 @@
 /* =========================================================================
    MISSIONS
    -------------------------------------------------------------------------
-   Missions are the heart of the app, so they get the strongest treatment:
-   a single bordered list (not one card per mission), a round check on the
-   left, and a colored rail that shows status at a glance.
+   A mission is a CARD, not a table row. It is the unit of work in the
+   household and the only way XP enters the economy, so it gets real
+   presence: a status rail down the left, a tappable check, and the XP it
+   pays stamped as a coin on the right.
 
    data-status takes the API value directly:
      assigned | pending_approval | approved | rejected | expired
@@ -11,45 +12,56 @@
 
    <ul class="mission-list">
      <li class="mission" data-status="assigned">
-       <button class="mission-check" aria-label="Mark done"><Check /></button>
+       <button class="mission-check"><Check /></button>
        <div class="mission-main">
          <p class="mission-title">Take out the recycling</p>
          <p class="mission-desc">Blue bin to the curb before 7am.</p>
-         <div class="mission-meta">
-           <span class="member"><span class="avatar avatar-xs" data-color="green">MR</span>Maya</span>
-           <span class="mission-due"><Clock /> Thu 7:00 AM</span>
-           <span class="chip">recycling</span>
-         </div>
+         <div class="mission-meta"> ... </div>
        </div>
-       <div class="mission-end">
-         <data class="xp" value="25">25</data>
-       </div>
+       <div class="mission-end"><data class="xp-coin">25</data></div>
      </li>
    </ul>
    ========================================================================= */
 
 @layer components {
+  /* A responsive deck of cards. Two up on a wide screen, one on a phone --
+     missions are scanned, not read in sequence, so a column of full-width
+     rows wastes a large monitor. */
   .mission-list {
-    display: flex;
-    flex-direction: column;
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-  }
-  .mission-list > .mission + .mission {
-    border-top: 1px solid var(--color-line);
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    align-items: start;
   }
 
   .mission {
-    --mission-rail: transparent;
+    --mission-rail: var(--color-line-strong);
+    position: relative;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: start;
     gap: 0.25rem 0.875rem;
-    padding: 0.875rem 1rem;
+    padding: 1rem 1rem 1rem 1.125rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
     background-color: var(--color-surface);
-    box-shadow: inset 3px 0 0 var(--mission-rail);
+    box-shadow: var(--edge-top);
+    transition: border-color var(--duration-fast) var(--ease-standard);
+  }
+
+  /* The rail. A solid bar, not a tinted card: the card stays neutral so a
+     wall of missions does not turn into a wall of colour. */
+  .mission::before {
+    content: "";
+    position: absolute;
+    inset: -1px auto -1px -1px;
+    width: 3px;
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+    background-color: var(--mission-rail);
+  }
+
+  .mission:hover {
+    border-color: var(--color-line-strong);
   }
 
   /* ---------- The check ------------------------------------------------ */
@@ -57,50 +69,46 @@
   .mission-check {
     display: grid;
     place-items: center;
-    width: 1.625rem;
-    height: 1.625rem;
+    width: 1.75rem;
+    height: 1.75rem;
     margin-top: 0.0625rem;
+    flex: none;
     border: 2px solid var(--color-line-strong);
     border-radius: 50%;
-    background-color: var(--color-surface);
     color: transparent;
-    transition: border-color var(--duration-fast) var(--ease-standard),
-      background-color var(--duration-fast) var(--ease-standard);
+    background-color: transparent;
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
   }
   .mission-check svg {
-    width: 0.9375rem;
-    height: 0.9375rem;
-    stroke-width: 3;
+    width: 1rem;
+    height: 1rem;
   }
   button.mission-check {
     cursor: pointer;
   }
   button.mission-check:hover {
-    border-color: var(--color-pine-500);
-    color: var(--color-pine-400);
-  }
-  @media (pointer: coarse) {
-    .mission-check {
-      width: 2rem;
-      height: 2rem;
-    }
+    border-color: var(--color-primary);
+    background-color: color-mix(in oklab, var(--color-primary) 18%, transparent);
+    color: var(--color-primary);
   }
 
-  /* ---------- Text ----------------------------------------------------- */
-  .mission-main {
-    min-width: 0;
-  }
+  .mission-main { min-width: 0; }
 
   .mission-title {
-    font-weight: 600;
     font-size: 0.9375rem;
-    line-height: 1.4;
+    font-weight: 620;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
   }
 
   .mission-desc {
-    margin-top: 0.125rem;
+    margin-top: 0.1875rem;
     color: var(--color-ink-muted);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -111,26 +119,28 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.375rem 0.875rem;
-    margin-top: 0.5rem;
+    gap: 0.375rem 0.625rem;
+    margin-top: 0.625rem;
     color: var(--color-ink-muted);
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
   }
   .mission-meta .member {
+    display: inline-flex;
+    align-items: center;
     gap: 0.375rem;
-    font-weight: 500;
+    font-weight: 550;
     color: var(--color-ink);
   }
 
   .mission-due {
     display: inline-flex;
     align-items: center;
-    gap: 0.3125rem;
+    gap: 0.25rem;
     font-variant-numeric: tabular-nums;
   }
   .mission-due svg {
-    width: 0.875rem;
-    height: 0.875rem;
+    width: 0.8125rem;
+    height: 0.8125rem;
   }
 
   .mission-end {
@@ -140,49 +150,99 @@
     gap: 0.5rem;
   }
 
+  /* ---------- The XP coin ---------------------------------------------- */
+  /* What the mission pays. Gold, because gold means XP everywhere in this
+     app and nothing else does. */
+  .xp-coin {
+    display: grid;
+    place-items: center;
+    width: 2.625rem;
+    height: 2.625rem;
+    flex: none;
+    border: 1px solid color-mix(in oklab, var(--color-xp) 40%, transparent);
+    border-radius: 50%;
+    background-color: color-mix(in oklab, var(--color-xp) 12%, transparent);
+    color: var(--color-xp);
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .xp-coin::after {
+    content: "XP";
+    display: block;
+    margin-top: 0.0625rem;
+    font-size: 0.5rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    opacity: 0.75;
+  }
+
   /* Parent's note when a mission is sent back. */
   .mission-note {
     display: flex;
     gap: 0.5rem;
     margin-top: 0.625rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem 0.625rem;
     border-radius: var(--radius-md);
-    background-color: light-dark(var(--color-clay-50), color-mix(in oklab, var(--color-clay-500) 14%, transparent));
+    background-color: color-mix(in oklab, var(--color-clay-500) 14%, transparent);
     color: light-dark(var(--color-clay-800), var(--color-clay-200));
     font-size: 0.8125rem;
+    line-height: 1.4;
   }
   .mission-note svg {
     width: 0.9375rem;
     height: 0.9375rem;
     margin-top: 0.125rem;
+    flex: none;
     color: var(--color-danger);
   }
 
-  /* Approve / reject buttons under a pending mission (parent view). */
   .mission-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 0.75rem;
+    margin-top: 0.875rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--color-line);
   }
+  .mission-actions:empty { display: none; }
 
   /* ---------- Status treatments ---------------------------------------- */
-  .mission[data-status="pending_approval"] {
-    --mission-rail: var(--color-marigold-400);
-  }
-  .mission[data-status="pending_approval"] .mission-check {
-    border-color: var(--color-marigold-400);
-    border-style: dashed;
-    background-color: light-dark(var(--color-marigold-50), transparent);
+  .mission[data-status="assigned"] {
+    --mission-rail: var(--color-primary);
   }
 
+  .mission[data-status="pending_approval"] {
+    --mission-rail: var(--color-xp);
+    border-color: color-mix(in oklab, var(--color-xp) 28%, var(--color-line));
+    background-color: color-mix(in oklab, var(--color-xp) 5%, var(--color-surface));
+  }
+  .mission[data-status="pending_approval"] .mission-check {
+    border-color: var(--color-xp);
+    border-style: dashed;
+    color: color-mix(in oklab, var(--color-xp) 55%, transparent);
+  }
+
+  /* Done and paid. The card steps back: the work is over, and what is
+     left should read as a receipt rather than as something to act on. */
+  .mission[data-status="approved"] {
+    --mission-rail: var(--color-primary);
+    background-color: var(--color-sunken);
+  }
   .mission[data-status="approved"] .mission-check {
-    border-color: light-dark(var(--color-pine-600), var(--color-pine-400));
-    background-color: light-dark(var(--color-pine-600), var(--color-pine-400));
-    color: light-dark(#ffffff, var(--color-pine-950));
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
   }
   .mission[data-status="approved"] .mission-title {
     color: var(--color-ink-muted);
+  }
+  .mission[data-status="approved"] .xp-coin {
+    border-style: solid;
+    background-color: var(--color-xp);
+    color: var(--color-xp-ink);
   }
 
   .mission[data-status="rejected"] {
@@ -193,21 +253,24 @@
   }
 
   .mission[data-status="expired"] {
+    --mission-rail: var(--color-line-strong);
     background-color: var(--color-sunken);
   }
   .mission[data-status="expired"] .mission-check {
     border-style: dashed;
   }
   .mission[data-status="expired"] .mission-title,
-  .mission[data-status="expired"] .xp {
+  .mission[data-status="expired"] .xp-coin {
     color: var(--color-ink-subtle);
-    text-decoration: line-through;
-    text-decoration-thickness: 1px;
+  }
+  .mission[data-status="expired"] .xp-coin {
+    border-color: var(--color-line-strong);
+    background-color: transparent;
   }
 
   .mission[data-overdue="true"] .mission-due {
     color: var(--color-danger);
-    font-weight: 600;
+    font-weight: 650;
   }
 
   /* ---------- Board (parent view) -------------------------------------- */

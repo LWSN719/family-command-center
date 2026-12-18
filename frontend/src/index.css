@@ -37,6 +37,8 @@
 @import "./styles/components/feedback.css";
 
 /* 5. Feature treatments */
+@import "./styles/features/dashboard.css";
+@import "./styles/features/progress.css";
 @import "./styles/features/missions.css";
 @import "./styles/features/rewards.css";
 @import "./styles/features/achievements.css";

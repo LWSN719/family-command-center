@@ -48,32 +48,49 @@ export default function LocationSearch({ householdId, onLocationSaved }) {
 
     return (
         <div className="location-search">
-            <form onSubmit={handleSearch}>
+            <form className="location-search-form" onSubmit={handleSearch}>
                 <input
+                    className="input input-sm"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search for your city"
+                    aria-label="Search for your city"
                     minLength={2}
                     required
                 />
 
-                <button type="submit" disabled={loading}>
-                    {loading ? "Searching..." : "Search"}
+                <button
+                    className="btn btn-secondary btn-sm"
+                    type="submit"
+                    disabled={loading}
+                >
+                    {loading ? "…" : "Find"}
                 </button>
             </form>
 
-            {error && <p>{error}</p>}
+            {error && <p className="widget-note">{error}</p>}
 
-            {results.map((location) => (
-                <button
-                    key={`${location.latitude}-${location.longitude}`}
-                    onClick={() => handleSelect(location)}
-                    type="button"
-                >
-                    {location.name}, {location.admin1}
-                    {" "}({location.country_code})
-                </button>
-            ))}
+            {results.length > 0 && (
+                <ul className="location-results">
+                    {results.map((location) => (
+                        <li
+                            key={`${location.latitude}-${location.longitude}`}
+                        >
+                            <button
+                                className="location-result"
+                                onClick={() => handleSelect(location)}
+                                type="button"
+                            >
+                                {location.name}
+                                {location.admin1 ? `, ${location.admin1}` : ""}
+                                <span className="location-country">
+                                    {location.country_code}
+                                </span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }

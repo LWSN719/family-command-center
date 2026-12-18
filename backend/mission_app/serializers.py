@@ -20,6 +20,12 @@ class MissionSerializer(serializers.ModelSerializer):
             "status",
             "due_at",
             "completed_at",
+            # Who pressed "done". Needed by the client as well as the
+            # server: approve() refuses self-approval on
+            # (completed_by or assignee), so without this field a UI
+            # cannot tell which missions a given parent may approve, and
+            # ends up offering a button the API will refuse.
+            "completed_by",
             "approved_at",
             "approved_by",
             "rejection_note",
@@ -31,6 +37,7 @@ class MissionSerializer(serializers.ModelSerializer):
             "id",
             "status",
             "completed_at",
+            "completed_by",
             "approved_at",
             "approved_by",
             "rejection_note",

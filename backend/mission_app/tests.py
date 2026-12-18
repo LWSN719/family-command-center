@@ -531,3 +531,74 @@ class MissionTagTests(MissionTestBase):
 
     def test_tag_defaults_to_blank(self):
         self.assertEqual(self.make_mission().tag, "")
+
+
+class CompletedByVisibilityTests(APITestCase):
+    """`completed_by` is part of the payload, not just the database.
+
+    The approve endpoint refuses self-approval on
+    (completed_by or assignee). A client that cannot see completed_by
+    cannot work out which missions a parent may approve, so it offers a
+    button that comes back 403. These pin the field in the contract.
+    """
+
+    def setUp(self):
+        self.household = Household.objects.create(name="The Lawsons")
+        self.mum = make_user("mum", self.household, "parent")
+        self.dad = make_user("dad", self.household, "parent")
+        self.child = make_user("maya", self.household, "child")
+        self.mission = Mission.objects.create(
+            household=self.household,
+            title="Dishes",
+            xp_value=20,
+            assignee=self.child,
+            created_by=self.mum,
+        )
+
+    def test_completed_by_is_null_before_completion(self):
+        self.client.force_authenticate(self.mum)
+        data = self.client.get(
+            reverse("mission-detail", args=[self.mission.id])
+        ).data
+        self.assertIn("completed_by", data)
+        self.assertIsNone(data["completed_by"])
+
+    def test_completed_by_names_whoever_pressed_done(self):
+        self.client.force_authenticate(self.mum)
+        data = self.client.post(
+            reverse("mission-complete", args=[self.mission.id])
+        ).data
+        self.assertEqual(data["completed_by"], self.mum.id)
+
+    def test_it_distinguishes_the_parent_who_may_not_approve(self):
+        """The exact case the field exists for."""
+        self.client.force_authenticate(self.mum)
+        completed = self.client.post(
+            reverse("mission-complete", args=[self.mission.id])
+        ).data
+
+        # Assignee alone would say "not you", which is wrong for mum.
+        self.assertNotEqual(completed["assignee"], self.mum.id)
+        self.assertEqual(completed["completed_by"], self.mum.id)
+
+        refused = self.client.post(
+            reverse("mission-approve", args=[self.mission.id])
+        )
+        self.assertEqual(refused.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(refused.data["code"], "self_approval_forbidden")
+
+        self.client.force_authenticate(self.dad)
+        allowed = self.client.post(
+            reverse("mission-approve", args=[self.mission.id])
+        )
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+
+    def test_completed_by_cannot_be_written_directly(self):
+        self.client.force_authenticate(self.mum)
+        self.client.patch(
+            reverse("mission-detail", args=[self.mission.id]),
+            {"completed_by": self.child.id},
+            format="json",
+        )
+        self.mission.refresh_from_db()
+        self.assertIsNone(self.mission.completed_by_id)

@@ -108,3 +108,133 @@
     font-weight: 600;
   }
 }
+
+/* =========================================================================
+   DASHBOARD WIDGETS -- the aside's weather and holiday readouts
+   -------------------------------------------------------------------------
+   These live in a narrow column beside the main content, so they are set
+   as compact readouts rather than as cards: one big figure for the
+   temperature, and a tight list for what is coming up. No headings --
+   the .aside-label above them already says what they are.
+   ========================================================================= */
+@layer components {
+  .widget-note {
+    color: var(--color-ink-subtle);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  /* ---------- Weather --------------------------------------------------- */
+  .weather-widget {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+  }
+
+  .weather-temp {
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .weather-unit {
+    font-size: 1rem;
+    font-weight: 650;
+    color: var(--color-ink-subtle);
+    vertical-align: super;
+  }
+
+  .weather-detail { min-width: 0; }
+
+  .weather-condition {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  /* ---------- Holidays -------------------------------------------------- */
+  .holiday-widget {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .holiday-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .holiday-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The countdown is the point, so it is the part that is set in the
+     display face and aligned down the right edge. */
+  .holiday-away {
+    flex: none;
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 650;
+    color: var(--color-ink-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+  .holiday-item[data-soon="true"] .holiday-name { font-weight: 600; }
+  .holiday-item[data-soon="true"] .holiday-away { color: var(--color-xp); }
+}
+
+@layer components {
+  /* ---------- Location search ------------------------------------------- */
+  /* Only a parent sees this, and only to set the household's city once.
+     It sits under the weather readout, so it stays small and quiet. */
+  .location-search {
+    margin-top: 0.875rem;
+    padding-top: 0.875rem;
+    border-top: 1px dashed var(--color-line);
+  }
+
+  .location-search-form {
+    display: flex;
+    gap: 0.375rem;
+  }
+  .location-search-form .input { min-width: 0; }
+
+  .location-results {
+    display: flex;
+    flex-direction: column;
+    margin-top: 0.5rem;
+  }
+
+  .location-result {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.4375rem 0.5rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .location-result:hover {
+    background-color: var(--color-neutral-soft);
+    color: var(--color-ink);
+  }
+
+  .location-country {
+    flex: none;
+    color: var(--color-ink-subtle);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+  }
+}

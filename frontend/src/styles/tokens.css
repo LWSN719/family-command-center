@@ -105,40 +105,40 @@
 
   /* ---------- Semantic colors (light, dark) --------------------------- */
   /* Page and containers */
-  --color-canvas: light-dark(var(--color-sand-100), #0d1117);
+  --color-canvas: light-dark(var(--color-sand-100), #07090d);
   /* The base that tone tints are mixed into. One lever for a theme. */
-  --color-tint-base: #151b24;
-  --color-surface: light-dark(#ffffff, var(--color-tint-base));
-  --color-sunken: light-dark(var(--color-sand-50), #10151c);
-  --color-raised: light-dark(#ffffff, #1a212b);
-  --color-line: light-dark(#e3ddd2, #252d39);
-  --color-line-strong: light-dark(#cec6b7, #37414f);
+  --color-tint-base: #121820;
+  --color-surface: light-dark(#ffffff, #0f141b);
+  --color-sunken: light-dark(var(--color-sand-50), #0a0e13);
+  --color-raised: light-dark(#ffffff, #161d26);
+  --color-line: light-dark(#e3ddd2, #1d242e);
+  --color-line-strong: light-dark(#cec6b7, #2f3a47);
 
   /* Neutral fills reused by chips, meters, skeletons and inert states, and
      the recessed track behind segmented controls and board columns. */
-  --color-neutral-soft: light-dark(var(--color-sand-200), #222a35);
-  --color-neutral-line: light-dark(var(--color-sand-300), #333c4a);
-  --color-track: light-dark(var(--color-sand-200), #0e131a);
+  --color-neutral-soft: light-dark(var(--color-sand-200), #1b2029);
+  --color-neutral-line: light-dark(var(--color-sand-300), #2b3542);
+  --color-track: light-dark(var(--color-sand-200), #080b10);
 
   /* Text. "ink" is a pine-tinted near-black, warmer than pure gray. */
-  --color-ink: light-dark(#1c2321, #e6eaf0);
-  --color-ink-muted: light-dark(#565e5a, #a4aebc);
-  --color-ink-subtle: light-dark(#676e6a, #8893a3);
+  --color-ink: light-dark(#1c2321, #f1f5f9);
+  --color-ink-muted: light-dark(#565e5a, #97a3b4);
+  --color-ink-subtle: light-dark(#676e6a, #6f7d8f);
   --color-ink-inverse: light-dark(#ffffff, #0d1117);
 
   /* Actions and focus */
-  --color-primary: light-dark(var(--color-pine-700), var(--color-pine-500));
-  --color-primary-hover: light-dark(var(--color-pine-800), var(--color-pine-400));
+  --color-primary: light-dark(var(--color-pine-700), #2f9e78);
+  --color-primary-hover: light-dark(var(--color-pine-800), #3fb88d);
   --color-on-primary: #ffffff;
   --color-link: light-dark(var(--color-pine-700), var(--color-pine-300));
   --color-focus: light-dark(var(--color-lake-500), var(--color-lake-300));
   --color-danger: light-dark(var(--color-clay-600), var(--color-clay-400));
 
   /* Sidebar: the "command panel". Deep pine in both themes. */
-  --color-sidebar: light-dark(var(--color-pine-900), #090d13);
+  --color-sidebar: light-dark(var(--color-pine-950), #04060a);
   --color-sidebar-ink: #e4e9f0;
   --color-sidebar-muted: #9fadbf;
-  --color-sidebar-line: rgb(255 255 255 / 0.09);
+  --color-sidebar-line: rgb(255 255 255 / 0.07);
   --color-sidebar-hover: rgb(255 255 255 / 0.06);
   --color-sidebar-active: rgb(255 255 255 / 0.11);
   --color-sidebar-indicator: var(--color-marigold-400);
@@ -150,6 +150,13 @@
   --color-board: var(--color-clay-500);
   --color-meals: var(--color-olive-500);
   --color-lists: var(--color-lake-400);
+
+  /* XP is the app's currency and gets ONE color, used nowhere else.
+     That single rule is what makes the economy legible at a glance:
+     if it is gold, it is experience or it costs experience. */
+  --color-xp: var(--color-marigold-300);
+  --color-xp-dim: light-dark(var(--color-marigold-600), var(--color-marigold-700));
+  --color-xp-ink: #2a1c04;
 
   /* Achievement tiers */
   --color-bronze: #a5673d;
@@ -166,6 +173,7 @@
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
 
   /* ---------- Shadows ------------------------------------------------- */
   /* Borders do most of the work; shadows only signal "floating". */
@@ -173,6 +181,11 @@
   --shadow-sm: 0 1px 2px rgb(28 35 33 / 0.06), 0 1px 1px rgb(28 35 33 / 0.03);
   --shadow-md: 0 4px 10px -2px rgb(28 35 33 / 0.1), 0 2px 4px -1px rgb(28 35 33 / 0.05);
   --shadow-lg: 0 16px 32px -8px rgb(28 35 33 / 0.18), 0 4px 8px -2px rgb(28 35 33 / 0.06);
+
+  /* On a near-black canvas a drop shadow is invisible and a glow is
+     tacky. A 1px light top edge is what actually reads as "raised". */
+  --edge-top: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --edge-top-strong: inset 0 1px 0 rgb(255 255 255 / 0.08);
 
   /* ---------- Motion -------------------------------------------------- */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -184,7 +197,7 @@
   --rail-width: 4.75rem;      /* icon-only sidebar, tablet */
   --topbar-height: 3.5rem;
   --tabbar-height: 4rem;      /* bottom navigation, mobile */
-  --page-max: 90rem;
+  --page-max: 108rem;
   --page-pad: 1rem;           /* grows at larger breakpoints, see layout.css */
   --gap: 1rem;                /* default gap between page sections */
   --control-height: 2.25rem;  /* buttons and inputs */
@@ -198,9 +211,23 @@
 @media (width >= 80rem) {
   :root { --page-pad: 2rem; --gap: 1.5rem; }
 }
-/* Touch screens (tablets, a wall-mounted display) get bigger targets. */
+/* Very large monitors: let the page breathe rather than stretching one
+   column of content across a 4K screen. */
+@media (width >= 100rem) {
+  :root { --page-pad: 2.5rem; --gap: 1.75rem; }
+}
+
+/* Touch screens (tablets, a wall-mounted display) get bigger targets and
+   a step up in type: this is read standing up, from a metre away. */
 @media (pointer: coarse) {
-  :root { --control-height: 2.75rem; }
+  :root {
+    --control-height: 2.75rem;
+    --gap: 1.5rem;
+  }
+  .mission-title { font-size: 1rem; }
+  .mission-check { width: 2.125rem; height: 2.125rem; }
+  .btn { font-size: 0.875rem; padding-inline: 1rem; }
+  .status-figure-value { font-size: 2rem; }
 }
 
 /* =========================================================================

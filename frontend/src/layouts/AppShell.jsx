@@ -17,6 +17,21 @@ import {
 import { NavLink } from "react-router-dom";
 import BrandMark from "../components/BrandMark.jsx";
 
+/*
+ * The destinations that have a route today (see App.jsx).
+ *
+ * The nav deliberately lists the whole app, including the parts still
+ * being built -- it is the product's map. But App.jsx sends an unknown
+ * path to "*", which redirects home, so a link to an unbuilt page used to
+ * bounce the reader back to the dashboard with no explanation. That reads
+ * as a bug rather than as "not yet".
+ *
+ * So anything not in this set renders as a non-interactive item marked
+ * "Soon". Ship a page, add its id here, and it becomes a link again --
+ * no other change. Routing itself is untouched.
+ */
+const BUILT = new Set(["dashboard", "missions", "rewards"]);
+
 const NAV_GROUPS = [
     {
         label: "Home",
@@ -124,6 +139,8 @@ export default function AppShell({
         initials: "M",
         color: "blue",
         meta: "",
+        level: undefined,
+        progress: 0,
     },
     counts = {},
     today = "",
@@ -161,6 +178,42 @@ export default function AppShell({
 
                             {group.items.map((item) => {
                                 const Icon = item.icon;
+                                const count = counts[item.id];
+
+                                const inside = (
+                                    <>
+                                        <Icon aria-hidden="true" />
+
+                                        <span className="nav-label">
+                                            {item.label}
+                                        </span>
+
+                                        {count ? (
+                                            <span
+                                                className="nav-count"
+                                                aria-label={`${count} waiting`}
+                                            >
+                                                {count}
+                                            </span>
+                                        ) : null}
+                                    </>
+                                );
+
+                                if (!BUILT.has(item.id)) {
+                                    return (
+                                        <span
+                                            className="nav-link"
+                                            key={item.id}
+                                            data-soon="true"
+                                            title={`${item.label} — coming soon`}
+                                        >
+                                            {inside}
+                                            <span className="nav-soon">
+                                                Soon
+                                            </span>
+                                        </span>
+                                    );
+                                }
 
                                 return (
                                     <NavLink
@@ -170,20 +223,7 @@ export default function AppShell({
                                         title={item.label}
                                         end
                                     >
-                                        <Icon aria-hidden="true" />
-
-                                        <span className="nav-label">
-                                            {item.label}
-                                        </span>
-
-                                        {counts[item.id] ? (
-                                            <span
-                                                className="nav-count"
-                                                aria-label={`${counts[item.id]} waiting`}
-                                            >
-                                                {counts[item.id]}
-                                            </span>
-                                        ) : null}
+                                        {inside}
                                     </NavLink>
                                 );
                             })}
@@ -192,29 +232,27 @@ export default function AppShell({
                 </nav>
 
                 <div className="sidebar-footer">
-                    <NavLink
-                        to="/display"
+                    <span
                         className="nav-link"
-                        title="Wall display"
+                        data-soon="true"
+                        title="Wall display — coming soon"
                     >
                         <Monitor aria-hidden="true" />
 
-                        <span className="nav-label">
-                            Wall display
-                        </span>
-                    </NavLink>
+                        <span className="nav-label">Wall display</span>
+                        <span className="nav-soon">Soon</span>
+                    </span>
 
-                    <NavLink
-                        to="/settings"
+                    <span
                         className="nav-link"
-                        title="Settings"
+                        data-soon="true"
+                        title="Settings — coming soon"
                     >
                         <Settings aria-hidden="true" />
 
-                        <span className="nav-label">
-                            Settings
-                        </span>
-                    </NavLink>
+                        <span className="nav-label">Settings</span>
+                        <span className="nav-soon">Soon</span>
+                    </span>
 
                     {/* Switching profiles is not signing out: it drops
                         this profile's token and returns to the picker,
@@ -235,17 +273,29 @@ export default function AppShell({
                         </button>
                     )}
 
-                    <NavLink
-                        to="/profile"
-                        className="sidebar-member"
-                        title={member.name}
-                    >
-                        <span
-                            className="avatar"
-                            data-color={member.color}
-                            aria-hidden="true"
-                        >
-                            {member.initials}
+                    {/* Who is signed in. A readout, not a destination:
+                        the actions on a profile are "Switch profile"
+                        above and "Sign out" in the top bar. */}
+                    <div className="sidebar-member" title={member.name}>
+                        <span className="ring-wrap">
+                            <span
+                                className="ring ring-sm"
+                                style={{ "--p": member.progress ?? 0 }}
+                            >
+                                <span
+                                    className="avatar"
+                                    data-color={member.color}
+                                    aria-hidden="true"
+                                >
+                                    {member.initials}
+                                </span>
+                            </span>
+
+                            {member.level != null && (
+                                <span className="ring-level">
+                                    {member.level}
+                                </span>
+                            )}
                         </span>
 
                         <span className="sidebar-member-text">
@@ -257,7 +307,7 @@ export default function AppShell({
                                 {member.meta}
                             </span>
                         </span>
-                    </NavLink>
+                    </div>
                 </div>
             </aside>
 
@@ -308,6 +358,19 @@ export default function AppShell({
             >
                 {TAB_ITEMS.map((item) => {
                     const Icon = item.icon;
+
+                    if (!BUILT.has(item.id)) {
+                        return (
+                            <span
+                                className="tab-link"
+                                key={item.id}
+                                data-soon="true"
+                            >
+                                <Icon aria-hidden="true" />
+                                {item.label}
+                            </span>
+                        );
+                    }
 
                     return (
                         <NavLink

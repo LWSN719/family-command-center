@@ -6,6 +6,7 @@ import ProfileSelect from "./pages/ProfileSelect";
 import HouseholdSetup from "./pages/HouseholdSetup";
 import Dashboard from "./pages/Dashboard";
 import Missions from "./pages/Missions";
+import Rewards from "./pages/Rewards";
 
 import { useAuth } from "./context/AuthContext";
 import { STAGE } from "./context/authStage";
@@ -135,6 +136,15 @@ export default function App() {
                 element={
                     <HouseholdRoute>
                         <Missions />
+                    </HouseholdRoute>
+                }
+            />
+
+            <Route
+                path="/rewards"
+                element={
+                    <HouseholdRoute>
+                        <Rewards />
                     </HouseholdRoute>
                 }
             />
