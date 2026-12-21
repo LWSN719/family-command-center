@@ -97,7 +97,7 @@ export default function MissionForm({
             } else if (typeof data === "object" && Object.keys(data).length) {
                 setFieldErrors(data);
             } else {
-                setError("Could not save this mission.");
+                setError("Couldn't save this mission.");
             }
         } finally {
             setLoading(false);

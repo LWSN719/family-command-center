@@ -17,7 +17,7 @@ export default function LocationSearch({ householdId, onLocationSaved }) {
             const data = await searchLocations(query);
             setResults(data.results);
         } catch {
-            setError("Unable to search locations.");
+            setError("Couldn't search for that place.");
         } finally {
             setLoading(false);
         }
@@ -42,7 +42,7 @@ export default function LocationSearch({ householdId, onLocationSaved }) {
 
             onLocationSaved?.();
         } catch {
-            setError("Unable to save location.");
+            setError("Couldn't save that location.");
         }
     };
 

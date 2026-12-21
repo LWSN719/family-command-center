@@ -95,9 +95,9 @@
   }
   .activity-item[data-kind="reward"],
   .activity-item[data-kind="achievement"] {
-    --kind-bg: light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 25%, var(--color-surface)));
-    --kind-ink: light-dark(var(--color-marigold-700), var(--color-marigold-200));
-    --kind-line: light-dark(var(--color-marigold-200), var(--color-marigold-700));
+    --kind-bg: light-dark(var(--color-amber-100), color-mix(in oklab, var(--color-amber-500) 25%, var(--color-surface)));
+    --kind-ink: light-dark(var(--color-amber-700), var(--color-amber-200));
+    --kind-line: light-dark(var(--color-amber-200), var(--color-amber-700));
   }
   .activity-item[data-kind="note"] {
     --kind-bg: light-dark(var(--color-clay-100), color-mix(in oklab, var(--color-clay-500) 25%, var(--color-surface)));
@@ -105,8 +105,8 @@
     --kind-line: light-dark(var(--color-clay-200), var(--color-clay-700));
   }
   .activity-item[data-kind="event"] {
-    --kind-bg: light-dark(var(--color-lake-100), color-mix(in oklab, var(--color-lake-500) 25%, var(--color-surface)));
-    --kind-ink: light-dark(var(--color-lake-700), var(--color-lake-200));
-    --kind-line: light-dark(var(--color-lake-200), var(--color-lake-700));
+    --kind-bg: light-dark(var(--color-sky-100), color-mix(in oklab, var(--color-sky-500) 25%, var(--color-surface)));
+    --kind-ink: light-dark(var(--color-sky-700), var(--color-sky-200));
+    --kind-line: light-dark(var(--color-sky-200), var(--color-sky-700));
   }
 }

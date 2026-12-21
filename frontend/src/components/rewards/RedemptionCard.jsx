@@ -14,8 +14,8 @@ const STATUS_LABELS = {
  * would be identical boxes repeating the same four fields; a ledger
  * aligns the amounts so a column of them can actually be read.
  *
- * Status colour comes from .status[data-status], which already covers all
- * four of this model's values, so the label is never colour alone.
+ * Status color comes from .status[data-status], which already covers all
+ * four of this model's values, so the label is never color alone.
  *
  * Parent-only actions mirror reward_app/views.py:
  *   approve   pending only

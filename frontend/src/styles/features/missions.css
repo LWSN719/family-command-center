@@ -50,7 +50,7 @@
   }
 
   /* The rail. A solid bar, not a tinted card: the card stays neutral so a
-     wall of missions does not turn into a wall of colour. */
+     wall of missions does not turn into a wall of color. */
   .mission::before {
     content: "";
     position: absolute;
@@ -162,7 +162,7 @@
     border: 1px solid color-mix(in oklab, var(--color-xp) 40%, transparent);
     border-radius: 50%;
     background-color: color-mix(in oklab, var(--color-xp) 12%, transparent);
-    color: var(--color-xp);
+    color: var(--color-xp-text);
     font-family: var(--font-display);
     font-size: 0.9375rem;
     font-weight: 700;
@@ -312,10 +312,10 @@
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
-    background-color: var(--color-lake-500);
+    background-color: var(--color-sky-500);
   }
   .board-column[data-status="pending_approval"] .board-column-head::before {
-    background-color: var(--color-marigold-400);
+    background-color: var(--color-amber-400);
   }
   .board-column[data-status="approved"] .board-column-head::before {
     background-color: var(--color-pine-500);

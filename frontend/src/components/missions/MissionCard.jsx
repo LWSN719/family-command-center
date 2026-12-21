@@ -27,7 +27,7 @@ const STATUS_LABELS = {
  * One mission in the list.
  *
  * Uses the .mission classes from styles/features/missions.css, which take
- * the API's status value straight through as data-status and colour the
+ * the API's status value straight through as data-status and color the
  * rail from it. That is the same treatment the dashboard and wall display
  * use, so a mission looks the same everywhere.
  *
@@ -97,7 +97,7 @@ export default function MissionCard({
     const handleComplete = () =>
         run(
             async () => onUpdated(await completeMission(mission.id)),
-            "Unable to mark this done."
+            "Couldn't mark this done."
         );
 
     const handleApprove = () =>
@@ -107,7 +107,7 @@ export default function MissionCard({
             const result = await approveMission(mission.id);
             onUpdated(result.mission);
             onXpAwarded?.(result);
-        }, "Unable to approve this mission.");
+        }, "Couldn't approve this mission.");
 
     const handleReject = (event) => {
         event.preventDefault();
@@ -116,7 +116,7 @@ export default function MissionCard({
             onUpdated(await rejectMission(mission.id, rejectionNote));
             setShowRejectForm(false);
             setRejectionNote("");
-        }, "Unable to send this back.");
+        }, "Couldn't send this back.");
     };
 
     const dueLabel = mission.due_at
@@ -216,7 +216,7 @@ export default function MissionCard({
                                 className="field-label"
                                 htmlFor={`reject-${mission.id}`}
                             >
-                                What needs another go?
+                                What needs another try?
                             </label>
                             <textarea
                                 className="input"

@@ -90,8 +90,8 @@
   }
 
   ::selection {
-    background-color: var(--color-marigold-200);
-    color: var(--color-sand-950);
+    background-color: var(--color-amber-200);
+    color: var(--color-ash-950);
   }
 
   /* ---------- Numbers -------------------------------------------------- */

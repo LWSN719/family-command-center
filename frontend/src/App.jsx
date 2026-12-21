@@ -7,8 +7,15 @@ import HouseholdSetup from "./pages/HouseholdSetup";
 import Dashboard from "./pages/Dashboard";
 import Missions from "./pages/Missions";
 import Rewards from "./pages/Rewards";
+import Achievements from "./pages/Achievements";
+import Calendar from "./pages/Calendar";
+import Board from "./pages/Board";
+import Meals from "./pages/Meals";
+import Lists from "./pages/Lists";
+import Display from "./pages/Display";
+import More from "./pages/More";
 
-import { useAuth } from "./context/AuthContext";
+import { useAuth } from "./context/useAuth";
 import { STAGE } from "./context/authStage";
 
 /*
@@ -145,6 +152,73 @@ export default function App() {
                 element={
                     <HouseholdRoute>
                         <Rewards />
+                    </HouseholdRoute>
+                }
+            />
+
+            <Route
+                path="/achievements"
+                element={
+                    <HouseholdRoute>
+                        <Achievements />
+                    </HouseholdRoute>
+                }
+            />
+
+            <Route
+                path="/calendar"
+                element={
+                    <HouseholdRoute>
+                        <Calendar />
+                    </HouseholdRoute>
+                }
+            />
+
+            <Route
+                path="/board"
+                element={
+                    <HouseholdRoute>
+                        <Board />
+                    </HouseholdRoute>
+                }
+            />
+
+            <Route
+                path="/meals"
+                element={
+                    <HouseholdRoute>
+                        <Meals />
+                    </HouseholdRoute>
+                }
+            />
+
+            <Route
+                path="/lists"
+                element={
+                    <HouseholdRoute>
+                        <Lists />
+                    </HouseholdRoute>
+                }
+            />
+
+            {/* The kitchen-tablet view. Same gate as every other page --
+                it drops the app chrome, not the authentication. */}
+            <Route
+                path="/display"
+                element={
+                    <HouseholdRoute>
+                        <Display />
+                    </HouseholdRoute>
+                }
+            />
+
+            {/* The phone's fifth tab: the destinations the tab bar has no
+                room for. */}
+            <Route
+                path="/more"
+                element={
+                    <HouseholdRoute>
+                        <More />
                     </HouseholdRoute>
                 }
             />

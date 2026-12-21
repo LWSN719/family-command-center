@@ -1,8 +1,16 @@
 /* =========================================================================
    SHOPPING LISTS
    -------------------------------------------------------------------------
-   A checklist anyone in the family can tick off. Done items stay visible,
-   muted and struck through, until someone clears them.
+   A checklist anyone in the family can tick off, sized for a thumb in a
+   shop. Collected items stay visible, muted and struck through, below the
+   outstanding ones, until someone clears them.
+
+   Add row -- the FIRST thing in the panel, because typing a thing in is
+   what this page is for:
+     <form class="list-add">
+       <input class="input" placeholder="Add to Groceries" />
+       <button class="btn btn-primary">Add</button>
+     </form>
 
    <ul class="checklist">
      <li class="check-item" data-done="false">
@@ -11,11 +19,15 @@
          <span class="check-item-text">Milk (2 gallons)</span>
        </label>
        <span class="check-item-meta">Maya</span>
+       <button class="btn btn-ghost btn-icon check-item-remove"><Trash2 /></button>
      </li>
    </ul>
 
-   Add-item row at the bottom:
-     <form class="checklist-add"><Plus /><input class="input" placeholder="Add an item" /></form>
+   Between the two groups:
+     <div class="checklist-sep"><span>Collected · 3</span><button class="btn btn-ghost btn-sm">Clear collected</button></div>
+
+   .checklist-add is the older, quieter inline add row. It is still used by
+   the dashboard preview; new work wants .list-add.
    ========================================================================= */
 
 @layer components {
@@ -31,28 +43,44 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-height: 2.75rem;
+    min-height: 3.25rem; /* a thumb, not a mouse pointer */
   }
   .panel > .checklist > .check-item {
-    padding-inline: 1rem;
+    padding-inline: 0.75rem 0.5rem;
   }
 
+  /* The whole label is the target, not just the box: this gets tapped
+     one-handed while the other hand is pushing a cart. */
   .check-item-label {
     display: flex;
     flex: 1;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.875rem;
     min-width: 0;
-    padding-block: 0.5rem;
+    padding-block: 0.75rem;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
   .check-item-label input {
-    width: 1.25rem;
-    height: 1.25rem;
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    accent-color: var(--tone-solid);
+    cursor: pointer;
   }
 
   .check-item-text {
-    font-size: 0.9375rem;
+    font-size: 1rem;
+  }
+
+  /* Present, but never the thing a thumb lands on by accident. */
+  .check-item-remove {
+    flex-shrink: 0;
+    opacity: 0.55;
+  }
+  .check-item-remove:hover,
+  .check-item-remove:focus-visible {
+    opacity: 1;
   }
 
   .check-item-meta {
@@ -65,6 +93,47 @@
     color: var(--color-ink-subtle);
     text-decoration: line-through;
     text-decoration-thickness: 1px;
+  }
+
+  /* ---------- Adding something ------------------------------------------ */
+  .list-add {
+    display: flex;
+    gap: 0.625rem;
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .list-add .input {
+    flex: 1;
+    min-width: 0;
+    height: 3rem;
+    /* 16px exactly. Anything smaller and iOS Safari zooms the page in on
+       focus, which on a phone in a shop is its own small disaster. */
+    font-size: 1rem;
+  }
+  .list-add .btn {
+    flex-shrink: 0;
+    height: 3rem;
+    padding-inline: 1.25rem;
+  }
+
+  /* ---------- Outstanding | collected ------------------------------------ */
+  .checklist-sep {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    border-top: 1px solid var(--color-line);
+    background-color: var(--color-track);
+    color: var(--color-ink-subtle);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .checklist-sep > .btn {
+    margin-left: auto;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   .checklist-add {

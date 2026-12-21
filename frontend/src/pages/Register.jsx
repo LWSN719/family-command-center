@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { UserPlus } from "lucide-react";
 
 import AuthLayout from "../layouts/AuthLayout.jsx";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { PIN_LENGTH } from "../components/profiles/PinPad";
 
 export default function Register() {
@@ -49,7 +49,7 @@ export default function Register() {
             setErrors(
                 data && typeof data === "object"
                     ? data
-                    : { detail: "Registration failed. Please try again." }
+                    : { detail: "Couldn't create your account. Give it another try." }
             );
         } finally {
             setLoading(false);

@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { LogIn } from "lucide-react";
 
 import AuthLayout from "../layouts/AuthLayout.jsx";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 export default function Login() {
     const { loginHousehold } = useAuth();
@@ -26,7 +26,7 @@ export default function Login() {
             navigate("/profiles", { replace: true });
         } catch (err) {
             setError(
-                err.response?.data?.detail ?? "Login failed. Please try again."
+                err.response?.data?.detail ?? "That didn't work. Check your username and password."
             );
         } finally {
             setLoading(false);

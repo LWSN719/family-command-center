@@ -4,7 +4,7 @@ import { Lock, LogOut, Plus, ShieldAlert } from "lucide-react";
 
 import BrandMark from "../components/BrandMark.jsx";
 import PinModal from "../components/profiles/PinModal.jsx";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import {
     displayName,
     formatCountdown,
@@ -119,13 +119,13 @@ export default function ProfileSelect() {
                 const left = data.attempts_remaining;
                 setError(
                     left
-                        ? `That PIN is not correct. ${left} ${
+                        ? `That PIN isn't right. ${left} ${
                               left === 1 ? "try" : "tries"
                           } left.`
-                        : "That PIN is not correct."
+                        : "That PIN isn't right."
                 );
             } else {
-                setError(readError(err, "Something went wrong. Try again."));
+                setError(readError(err, "Something went wrong. Give it another try."));
             }
 
             // A failure may have changed has_pin or a lockout; keep the

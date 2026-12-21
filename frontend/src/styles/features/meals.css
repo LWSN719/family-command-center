@@ -70,11 +70,11 @@
     text-transform: uppercase;
   }
   .meal-day[data-today="true"] {
-    background-color: light-dark(var(--color-olive-50), color-mix(in oklab, var(--color-olive-500) 8%, var(--color-surface)));
+    background-color: light-dark(var(--color-sage-50), color-mix(in oklab, var(--color-sage-500) 8%, var(--color-surface)));
   }
   .meal-day[data-today="true"] .meal-day-label,
   .meal-day[data-today="true"] .meal-day-label span {
-    color: light-dark(var(--color-olive-700), var(--color-olive-300));
+    color: light-dark(var(--color-sage-700), var(--color-sage-300));
   }
 
   .meal {
@@ -84,10 +84,10 @@
     gap: 0.125rem;
     min-width: 0;
   }
-  .meal[data-slot="breakfast"] { --slot-color: var(--color-marigold-400); }
-  .meal[data-slot="lunch"]     { --slot-color: var(--color-olive-500); }
+  .meal[data-slot="breakfast"] { --slot-color: var(--color-amber-400); }
+  .meal[data-slot="lunch"]     { --slot-color: var(--color-sage-500); }
   .meal[data-slot="dinner"]    { --slot-color: var(--color-clay-500); }
-  .meal[data-slot="snack"]     { --slot-color: var(--color-lake-400); }
+  .meal[data-slot="snack"]     { --slot-color: var(--color-sky-400); }
 
   .meal-slot {
     display: inline-flex;
@@ -193,7 +193,7 @@
   }
 
   .meal-tonight-label {
-    color: light-dark(var(--color-olive-700), var(--color-olive-300));
+    color: light-dark(var(--color-sage-700), var(--color-sage-300));
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;

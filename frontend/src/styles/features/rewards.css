@@ -5,7 +5,7 @@
    goods laid out as merchandise with a price on each, and an honest
    answer when you cannot afford something.
 
-   Gold is the currency colour and appears nowhere outside the economy.
+   Gold is the currency color and appears nowhere outside the economy.
 
    .wallet       balance, level and progress. One per page, at the top.
    .shelf        the grid of goods
@@ -17,8 +17,11 @@
 
 @layer components {
   /* ---------- Wallet ---------------------------------------------------- */
-  /* Deliberately the darkest block on the page, and sticky, because in a
-     shop the question "what can I afford" never stops being relevant. */
+  /* A block in the dashboard's amber -- the color of the whole XP economy
+     -- and sticky, because in a shop the question "what can I afford"
+     never stops being relevant. It is written <section class="wallet
+     tone-xp">: the tone is spelled out rather than baked in so the
+     wallet reads the same five variables every other block does. */
   .wallet {
     position: sticky;
     top: 0;
@@ -28,10 +31,9 @@
     align-items: center;
     gap: 1rem 2rem;
     padding: 1.125rem 1.375rem;
-    border: 1px solid color-mix(in oklab, var(--color-xp) 22%, var(--color-line));
-    border-radius: var(--radius-xl);
-    background-color: var(--color-sunken);
-    box-shadow: var(--edge-top-strong);
+    border: 1px solid var(--tone-line);
+    border-radius: var(--radius-2xl);
+    background-color: var(--tone-soft);
     --color-focus: var(--color-xp);
   }
 
@@ -56,15 +58,16 @@
     font-weight: 700;
     line-height: 1;
     letter-spacing: -0.035em;
-    color: var(--color-xp);
+    color: var(--color-xp-text);
     font-variant-numeric: tabular-nums;
   }
   .wallet-unit {
-    color: var(--color-xp);
+    /* Gold as TEXT, and on an amber tile at that, so it takes the text
+       token and keeps its full opacity: --color-xp at 80% was 1.8:1. */
+    color: var(--color-xp-text);
     font-size: 0.8125rem;
     font-weight: 650;
     letter-spacing: 0.08em;
-    opacity: 0.8;
   }
 
   .wallet-level {
@@ -219,7 +222,7 @@
   }
 
   /* ---------- Affordability --------------------------------------------- */
-  /* Out of reach: say so, and say by how much. Never just grey it out and
+  /* Out of reach: say so, and say by how much. Never just gray it out and
      leave the reader to work out why. */
   .reward[data-affordable="false"] .price-tag {
     background-color: var(--color-neutral-soft);

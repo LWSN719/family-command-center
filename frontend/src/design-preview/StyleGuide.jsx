@@ -35,15 +35,18 @@ import {
 import { ICONS } from './icons.js'
 import { achievements, ledger, meals, members, notes, rewards, week } from './sampleData.js'
 
-const PALETTES = ['sand', 'pine', 'marigold', 'clay', 'lake', 'olive']
+const PALETTES = ['ash', 'pine', 'amber', 'clay', 'sky', 'sage', 'lilac']
 const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]
-const SEMANTIC = ['canvas', 'surface', 'sunken', 'line', 'line-strong', 'ink', 'ink-muted', 'ink-subtle', 'primary', 'focus', 'danger', 'sidebar']
+const SEMANTIC = ['canvas', 'surface', 'sunken', 'raised', 'line', 'line-strong', 'ink', 'ink-muted', 'ink-subtle', 'primary', 'focus', 'danger', 'sidebar']
 const FEATURES = [
-  ['missions', 'Missions', 'pine'],
-  ['rewards', 'Rewards and XP', 'marigold'],
-  ['calendar', 'Calendar', 'lake'],
+  ['missions', 'Missions', 'amber'],
+  ['rewards', 'Rewards and XP', 'amber'],
+  ['achievements', 'Achievements', 'lilac'],
+  ['calendar', 'Calendar', 'lilac'],
   ['board', 'Notice board', 'clay'],
-  ['meals', 'Meals', 'olive'],
+  ['meals', 'Meals', 'sage'],
+  ['lists', 'Shopping lists', 'sage'],
+  ['weather', 'Weather', 'sky'],
 ]
 const MISSION_STATES = [
   ['assigned', 'To do', 'Water the plants'],

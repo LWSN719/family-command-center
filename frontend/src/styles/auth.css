@@ -8,7 +8,8 @@
    .auth
      aside.auth-aside     brand, a short line, and an optional preview
      main.auth-main
-       .auth-form-wrap    centers and limits the form width
+       .auth-corner       the light/dark toggle, pinned top right
+     .auth-form-wrap    centers and limits the form width
          .steps           optional: "Account -> Household" progress
          h1.auth-title
          p.auth-sub
@@ -35,9 +36,9 @@
     align-items: center;
     gap: 0.75rem;
     padding: 1rem var(--page-pad);
-    background-color: var(--color-sidebar);
-    color: var(--color-sidebar-ink);
-    --color-focus: var(--color-marigold-300);
+    background-color: var(--color-brand-panel);
+    color: var(--color-brand-panel-ink);
+    --color-focus: var(--color-amber-300);
   }
 
   .auth-brand {
@@ -47,7 +48,7 @@
     font-family: var(--font-display);
     font-size: 1.0625rem;
     font-weight: 650;
-    color: #ffffff;
+    color: var(--color-brand-panel-ink);
   }
 
   /* The longer content only appears on large screens. */
@@ -60,13 +61,13 @@
     max-width: 26rem;
   }
   .auth-pitch h2 {
-    color: #ffffff;
+    color: var(--color-brand-panel-ink);
     font-size: 1.75rem;
     line-height: 1.15;
   }
   .auth-pitch p {
     margin-top: 0.75rem;
-    color: var(--color-sidebar-muted);
+    color: var(--color-brand-panel-muted);
     font-size: 1rem;
   }
 
@@ -81,27 +82,37 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    color: var(--color-sidebar-ink);
+    color: var(--color-brand-panel-ink);
     font-size: 0.9375rem;
   }
   .auth-features svg {
     width: 1.125rem;
     height: 1.125rem;
-    color: var(--color-marigold-300);
+    color: var(--color-amber-300);
   }
 
   .auth-aside-foot {
-    color: var(--color-sidebar-muted);
+    color: var(--color-brand-panel-muted);
     font-size: 0.8125rem;
   }
 
   /* ---------- Form side ------------------------------------------------ */
   .auth-main {
+    position: relative;
     flex: 1;
     display: flex;
     align-items: flex-start;
     justify-content: center;
     padding: 2rem var(--page-pad) 3rem;
+  }
+
+  /* The theme toggle, out of the form's way. Positioned rather than in
+     the flow so it never shifts the field someone is typing in. */
+  .auth-corner {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 1;
   }
 
   .auth-form-wrap {
@@ -177,7 +188,7 @@
     background-color: var(--color-pine-500);
   }
   .steps li[aria-current="step"]::before {
-    background-color: var(--color-marigold-400);
+    background-color: var(--color-amber-400);
   }
 
   /* ---------- Choice cards --------------------------------------------- */
@@ -211,7 +222,7 @@
     transition: border-color var(--duration-fast) var(--ease-standard);
   }
   .choice:hover {
-    border-color: var(--color-sand-500);
+    border-color: var(--color-ash-500);
   }
   .choice input {
     order: 3;

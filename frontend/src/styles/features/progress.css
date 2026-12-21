@@ -10,29 +10,35 @@
 
      <span class="ring" style={{ '--p': 0.62 }}>
        <span class="avatar" data-color="green">MR</span>
-       <span class="ring-level">4</span>
+       <span class="xp-ring-level">4</span>
      </span>
 
-   --p is progress into the level, 0..1. Sizes: .ring-sm .ring-lg .ring-xl.
+   --p is progress into the level, 0..1.
+   Sizes: .xp-ring-sm .xp-ring-md .xp-ring-lg .xp-ring-xl.
    ========================================================================= */
 
 @layer components {
-  .ring {
+  .xp-ring {
     --p: 0;
-    --ring-size: 3.25rem;
-    --ring-width: 3px;
+    --xp-ring-size: 3.25rem;
+    --xp-ring-width: 3px;
     position: relative;
     display: inline-grid;
     place-items: center;
-    width: var(--ring-size);
-    height: var(--ring-size);
+    width: var(--xp-ring-size);
+    height: var(--xp-ring-size);
     flex: none;
   }
 
-  /* The sweep lives on a pseudo-element, NOT on .ring itself: a mask
+  /* NOTE: this class is NOT called `ring`. Tailwind owns that name --
+     `ring` is its 1px box-shadow utility -- and utilities are layered
+     after components, so a bare `.ring` here loses and the shadow draws
+     a square behind the avatar. Do not rename it back.
+
+     The sweep lives on a pseudo-element, NOT on .xp-ring itself: a mask
      clips every descendant, so masking the container would erase the
      avatar sitting inside it. */
-  .ring::before {
+  .xp-ring::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -46,31 +52,31 @@
       var(--color-track);
     -webkit-mask: radial-gradient(
       farthest-side,
-      transparent calc(100% - var(--ring-width)),
-      #000 calc(100% - var(--ring-width))
+      transparent calc(100% - var(--xp-ring-width)),
+      #000 calc(100% - var(--xp-ring-width))
     );
     mask: radial-gradient(
       farthest-side,
-      transparent calc(100% - var(--ring-width)),
-      #000 calc(100% - var(--ring-width))
+      transparent calc(100% - var(--xp-ring-width)),
+      #000 calc(100% - var(--xp-ring-width))
     );
   }
 
   /* Sits inside the rim with a hairline of breathing room. */
-  .ring > .avatar {
-    width: calc(100% - (var(--ring-width) + 3px) * 2);
-    height: calc(100% - (var(--ring-width) + 3px) * 2);
-    font-size: calc(var(--ring-size) * 0.3);
+  .xp-ring > .avatar {
+    width: calc(100% - (var(--xp-ring-width) + 3px) * 2);
+    height: calc(100% - (var(--xp-ring-width) + 3px) * 2);
+    font-size: calc(var(--xp-ring-size) * 0.3);
   }
 
   /* Wrapper so the ring's mask never clips the level badge. */
-  .ring-wrap {
+  .xp-ring-wrap {
     position: relative;
     display: inline-flex;
     flex: none;
   }
 
-  .ring-level {
+  .xp-ring-level {
     position: absolute;
     right: -0.125rem;
     bottom: -0.125rem;
@@ -89,12 +95,13 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .ring-sm { --ring-size: 2.25rem; --ring-width: 2px; }
-  .ring-lg { --ring-size: 4.5rem; --ring-width: 4px; }
-  .ring-xl { --ring-size: 7rem; --ring-width: 5px; }
+  .xp-ring-sm { --xp-ring-size: 2.25rem; --xp-ring-width: 2px; }
+  .xp-ring-md { --xp-ring-size: 3rem; --xp-ring-width: 3px; }
+  .xp-ring-lg { --xp-ring-size: 4.5rem; --xp-ring-width: 4px; }
+  .xp-ring-xl { --xp-ring-size: 7rem; --xp-ring-width: 5px; }
 
-  .ring-lg + .ring-level,
-  .ring-xl + .ring-level {
+  .xp-ring-lg + .xp-ring-level,
+  .xp-ring-xl + .xp-ring-level {
     min-width: 1.625rem;
     height: 1.625rem;
     font-size: 0.875rem;
@@ -165,11 +172,70 @@
     text-align: right;
   }
 
+  /* ---------- Roster as cards ------------------------------------------
+     The same member, laid out to be looked at rather than scanned past.
+     A row works when the roster is a sidebar list; when the household is
+     the headline of the dashboard it wants to be a row of people, each
+     with their standing under their name -- which is also where the
+     progress line finally earns its place, instead of a number saying
+     "40 to Lv 4" and leaving the reader to picture it.
+
+     Opt-in (data-layout="cards") so the row layout above stays the
+     default wherever a narrow column is the right answer. */
+  .roster[data-layout="cards"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 0.625rem;
+  }
+
+  .roster[data-layout="cards"] > .roster-member {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.875rem;
+    border: 1px solid var(--color-line);
+    border-top: 1px solid var(--color-line); /* no separator rules here */
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    box-shadow: var(--edge-top);
+  }
+
+  /* The member who is signed in is the one they look for first. */
+  .roster[data-layout="cards"] > .roster-member[data-self="true"] {
+    border-color: var(--color-line-strong);
+    box-shadow: var(--edge-top), inset 0 0 0 1px var(--color-line);
+  }
+
+  /* Name, role and standing stack in one column beside the ring. */
+  .roster[data-layout="cards"] .roster-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .roster[data-layout="cards"] .roster-stat {
+    grid-column: 2;
+    flex-flow: row wrap;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 0.25rem 0.5rem;
+    text-align: left;
+  }
+
+  /* The ring is the figure here, so the number next to it can relax. */
+  .roster[data-layout="cards"] .roster-xp {
+    font-size: 1.25rem;
+  }
+
+  .roster[data-layout="cards"] .roster-bar {
+    margin-top: 0.4375rem;
+  }
+
   .roster-xp {
     font-family: var(--font-display);
     font-size: 1.0625rem;
     font-weight: 650;
-    color: var(--color-xp);
+    color: var(--color-xp-text);
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
   }
@@ -216,7 +282,7 @@
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
   }
-  .hero-figure-value[data-xp] { color: var(--color-xp); }
+  .hero-figure-value[data-xp] { color: var(--color-xp-text); }
 
   .hero-figure-label {
     color: var(--color-ink-subtle);

@@ -18,7 +18,7 @@ export default function WeatherWidget({ refreshKey }) {
                 if (err.response?.data?.code === "location_not_set") {
                     setError("Set your household location.");
                 } else {
-                    setError("Weather is currently unavailable.");
+                    setError("Weather isn't available right now.");
                 }
             } finally {
                 setLoading(false);

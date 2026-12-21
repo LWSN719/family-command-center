@@ -30,6 +30,21 @@ export function initialsFor(person) {
     return displayName(person).slice(0, 2).toUpperCase();
 }
 
+/** Up to two letters from a plain name string, e.g. "Dana Rivera" -> "DR".
+    The API hands several surfaces a display name and no first/last pair
+    (note.created_by_name, event.attendee_names, meal.cook_name), so the
+    avatar beside them needs its initials from the string itself. */
+export function initialsFromName(name) {
+    const parts = String(name ?? "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+
+    if (!parts.length) return "";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function roleLabel(person) {
     return ROLE_LABEL[person?.role] ?? person?.role ?? "";
 }

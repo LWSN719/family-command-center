@@ -1,17 +1,21 @@
 /* =========================================================================
    SURFACES: sections and panels
    -------------------------------------------------------------------------
-   Two ways to group content. Use the lightest one that works.
+   Two ways to group content. Use the lightest one that works -- but note
+   that NEITHER is the default any more: a region of a PAGE is a .tile
+   (features/dashboard.css). These two are for grouping inside something
+   that is already a box.
 
-   .section   No box. A header with a rule, content sits on the page.
-              Default choice -- keeps pages from becoming a pile of cards.
+   .section   No box. A header with a rule, content sits on whatever is
+              behind it. Use it in a dialog, or on a wall-display panel.
 
    .panel     A bordered white box. Use when content needs to read as one
-              object: a sidebar widget, a form, a list with its own
-              toolbar. Do not nest panels inside panels.
+              object: a form, a list with its own toolbar. Do not nest
+              panels inside panels.
 
-   Both use the same header. Its title gets a short colored underline --
-   like the tab on a binder divider -- taken from the tone class:
+   Both use the same header, and its title is set to match .tile-title --
+   display face, the icon carrying the tone -- so a dialog and a tile read
+   as parts of one app:
 
      <section class="section tone-missions">
        <header class="section-head">
@@ -53,19 +57,25 @@
     margin-bottom: 0.375rem;
   }
 
+  /* Typographically the same heading as a .tile-title -- display face,
+     the icon carrying the tone -- so a dialog and a tile are read as
+     parts of one app. The binder-tab underline the section used to wear
+     went with the rest of that language when tiles arrived; the head's
+     own hairline is enough separation here. */
   .section-title {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    margin-bottom: -1px; /* sits on top of the head's rule */
     padding-bottom: 0.5rem;
-    border-bottom: 3px solid var(--tone-solid);
-    font-size: 1rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
     white-space: nowrap;
   }
   .section-title svg {
-    width: 1.125rem;
-    height: 1.125rem;
+    width: 1.0625rem;
+    height: 1.0625rem;
     color: var(--tone-solid);
   }
 

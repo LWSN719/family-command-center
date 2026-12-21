@@ -71,3 +71,17 @@ export const setMemberPin = async (memberId, { pin, currentPin }) => {
 
     return response.data;
 };
+
+/**
+ * Change a member's role.
+ *
+ * Reuses the member detail route -- there is no separate role endpoint,
+ * and the rules live on the server: only a parent may do this, nobody may
+ * change their own role, another household's member 404s, and the last
+ * parent cannot be demoted (409 `last_parent_required`). The UI mirrors
+ * those rules; it does not enforce them.
+ */
+export const updateMemberRole = async (memberId, role) => {
+    const response = await api.patch(`members/${memberId}/`, { role });
+    return response.data;
+};

@@ -56,7 +56,7 @@ export default function PinModal({
 
         if (settingUp) {
             if (confirmPin !== candidate) {
-                setLocalError("The two PINs do not match.");
+                setLocalError("Those PINs don't match.");
                 return;
             }
             if (needsPassword && !password) {
@@ -121,7 +121,7 @@ export default function PinModal({
                         <Lock />
                         <div>
                             <p className="notice-title">
-                                Too many incorrect PINs
+                                Too many wrong PINs
                             </p>
                             <p>
                                 This profile unlocks again in{" "}

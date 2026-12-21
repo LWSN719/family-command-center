@@ -132,7 +132,9 @@
     place-items: center;
     padding: 1rem;
     overflow-y: auto;
-    background-color: rgb(14 22 19 / 0.55);
+    /* Neutral, like the rest of the app: the old scrim was tinted
+       green and cast it over every dialog. */
+    background-color: rgb(16 17 19 / 0.55);
   }
 
   .modal-panel {
@@ -140,6 +142,8 @@
     max-height: calc(100dvh - 2rem);
     overflow-y: auto;
     padding: 0 1rem 1rem;
+    /* A dialog is a tile that floats, so it takes the tile's corner. */
+    border-radius: var(--radius-2xl);
     box-shadow: var(--shadow-lg);
   }
 
@@ -282,5 +286,40 @@
     .skeleton-card .placeholder {
       animation: none;
     }
+  }
+
+  /* ---------- Inline confirmation ---------------------------------------- */
+  /* A second tap for something that cannot be undone casually -- handing
+     someone parent access, say. Deliberately NOT a modal on top of a
+     modal: the question belongs on the row it is about.
+
+       <span class="confirm-inline">
+         <span class="confirm-text">Give Dana parent access?</span>
+         <button class="btn btn-ghost btn-sm">Cancel</button>
+         <button class="btn btn-primary btn-sm">Yes, promote</button>
+       </span> */
+  .confirm-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  /* On a .row, the question takes a line of its own. Squeezed in beside
+     the name it is asking about, it collides with it -- and a row that
+     says "Give Robin parent access?" over the top of "Robin" is the one
+     place in the app where misreading it matters. */
+  .row > .confirm-inline {
+    flex-basis: 100%;
+    padding-top: 0.5rem;
+  }
+  .row:has(> .confirm-inline) {
+    flex-wrap: wrap;
+  }
+
+  .confirm-text {
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
   }
 }

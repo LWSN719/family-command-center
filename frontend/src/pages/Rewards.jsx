@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Gift, History, LogOut, Plus } from "lucide-react";
 
 import AppShell from "../layouts/AppShell";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import RewardCard from "../components/rewards/RewardCard";
 import RewardForm from "../components/rewards/RewardForm";
 import RedemptionCard from "../components/rewards/RedemptionCard";
@@ -20,6 +20,7 @@ import {
 } from "../services/rewardService";
 import { getMemberXp } from "../services/householdService";
 import { displayName, initialsFor, roleLabel } from "../utils/profile";
+import { LOCALE } from "../utils/dates.js";
 
 function listOf(data) {
     return Array.isArray(data) ? data : (data?.results ?? []);
@@ -74,7 +75,7 @@ export default function Rewards() {
             if (rewardResult.status === "fulfilled") {
                 setRewards(listOf(rewardResult.value));
             } else {
-                setError("Unable to load rewards.");
+                setError("Couldn't load rewards.");
             }
 
             if (redemptionResult.status === "fulfilled") {
@@ -158,7 +159,7 @@ export default function Rewards() {
                         "turned off rather than deleted."
                 );
             },
-            "Could not delete this reward."
+            "Couldn't delete this reward."
         );
 
     const handleRedeem = (reward) =>
@@ -191,7 +192,7 @@ export default function Rewards() {
                     `Redeemed “${reward.name}” for ${result.xp_spent} XP.`
                 );
             },
-            "Could not redeem this reward."
+            "Couldn't redeem this reward."
         );
 
     // --- redemptions ----------------------------------------------------
@@ -210,7 +211,7 @@ export default function Rewards() {
                 replaceRedemption(await approveRedemption(redemption.id));
                 setNotice(`Approved “${redemption.reward_name}”.`);
             },
-            "Could not approve this redemption."
+            "Couldn't approve this redemption."
         );
 
     const handleDeny = (redemption, note = "") =>
@@ -242,7 +243,7 @@ export default function Rewards() {
                         `${result.xp_refunded} XP.`
                 );
             },
-            "Could not deny this redemption."
+            "Couldn't deny this redemption."
         );
 
     const handleFulfill = (redemption) =>
@@ -252,7 +253,7 @@ export default function Rewards() {
                 replaceRedemption(await fulfillRedemption(redemption.id));
                 setNotice(`Marked “${redemption.reward_name}” as given.`);
             },
-            "Could not mark this as fulfilled."
+            "Couldn't mark this as fulfilled."
         );
 
     // --- shell ----------------------------------------------------------
@@ -267,7 +268,7 @@ export default function Rewards() {
         navigate("/login", { replace: true });
     };
 
-    const today = new Date().toLocaleDateString(undefined, {
+    const today = new Date().toLocaleDateString(LOCALE, {
         weekday: "long",
         month: "long",
         day: "numeric",
@@ -320,7 +321,7 @@ export default function Rewards() {
                 </div>
             )}
 
-            <section className="wallet">
+            <section className="wallet tone-xp">
                 <div className="wallet-balance">
                     <data className="wallet-amount" value={balance}>
                         {balance}
@@ -355,13 +356,13 @@ export default function Rewards() {
                 </div>
             </section>
 
-            <section className="block">
-                <header className="block-head">
-                    <h2 className="block-title">
+            <section className="tile tone-rewards">
+                <header className="tile-head">
+                    <h2 className="tile-title">
                         <Gift aria-hidden="true" /> The shelf
                     </h2>
 
-                    <span className="block-rule" />
+                    <span className="tile-rule" />
 
                     {isParent && (
                         <button
@@ -412,20 +413,20 @@ export default function Rewards() {
                 )}
             </section>
 
-            <section className="block">
-                <header className="block-head">
-                    <h2 className="block-title">
+            <section className="tile tone-activity">
+                <header className="tile-head">
+                    <h2 className="tile-title">
                         <History aria-hidden="true" />{" "}
                         {isParent ? "Redemptions" : "My redemptions"}
                     </h2>
 
                     {pendingCount > 0 && (
-                        <span className="block-count" data-alert="true">
+                        <span className="tile-count" data-alert="true">
                             {pendingCount}
                         </span>
                     )}
 
-                    <span className="block-rule" />
+                    <span className="tile-rule" />
                 </header>
 
                 {loading ? (

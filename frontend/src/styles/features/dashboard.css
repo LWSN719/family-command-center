@@ -46,155 +46,15 @@
     letter-spacing: -0.035em;
   }
 
-  /* ---------- Status strip ---------------------------------------------- */
-  /* Household figures, set as one band of numbers divided by hairlines --
-     NOT four cards. A card around a single number is packaging with
-     nothing in it. */
-  .status-strip {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background-color: var(--color-surface);
-    box-shadow: var(--edge-top);
-    overflow: hidden;
-  }
-
-  .status-figure {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 1rem 1.125rem;
-    border-left: 1px solid var(--color-line);
-  }
-  .status-figure:first-child { border-left: 0; }
-
-  .status-figure-value {
-    font-family: var(--font-display);
-    font-size: 1.75rem;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
-  }
-  .status-figure-value[data-xp="true"] { color: var(--color-xp); }
-  .status-figure-value[data-alert="true"] { color: var(--color-xp); }
-
-  .status-figure-label {
-    color: var(--color-ink-subtle);
-    font-size: 0.6875rem;
-    font-weight: 650;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  /* ---------- Deck grid -------------------------------------------------- */
-  /* Main column plus an aside. At very wide sizes the main column splits
-     again rather than letting a single list run to 1400px. */
-  .deck {
-    display: grid;
-    gap: var(--gap);
-    align-items: start;
-  }
-
-  @media (width >= 64rem) {
-    .deck {
-      grid-template-columns: minmax(0, 1fr) minmax(17rem, 20rem);
+  /* On a phone the title and its actions cannot share a line without the
+     actions crowding the title, so they stack and the actions get the
+     full width to be tapped in. */
+  @media (width < 40rem) {
+    .deck-head {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.875rem;
     }
-  }
-  @media (width >= 100rem) {
-    .deck {
-      grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
-    }
-  }
-
-  /* ---------- Aside ------------------------------------------------------ */
-  /* Ambient information: weather, holidays, the invite code. It shares one
-     surface with hairlines between, so it reads as a margin note rather
-     than as four competing cards. */
-  .aside-stack {
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background-color: var(--color-surface);
-    box-shadow: var(--edge-top);
-    overflow: hidden;
-  }
-  .aside-block {
-    padding: 1rem 1.125rem;
-  }
-  .aside-block + .aside-block {
-    border-top: 1px solid var(--color-line);
-  }
-  .aside-label {
-    display: flex;
-    align-items: center;
-    gap: 0.4375rem;
-    margin-bottom: 0.75rem;
-    color: var(--color-ink-subtle);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-  .aside-label svg {
-    width: 0.875rem;
-    height: 0.875rem;
-  }
-
-  /* ---------- Block heading ---------------------------------------------- */
-  /* Replaces the binder-tab underline with something quieter and more
-     typographic: a rule that runs to the end of the line, with the title
-     sitting on it. */
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.875rem;
-  }
-
-  .block-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .block-title {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-family: var(--font-display);
-    font-size: 1.0625rem;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-  }
-  .block-title svg {
-    width: 1rem;
-    height: 1rem;
-    color: var(--color-ink-subtle);
-  }
-
-  /* A count that belongs to the heading, not a decorative badge. */
-  .block-count {
-    padding: 0.0625rem 0.4375rem;
-    border-radius: var(--radius-sm);
-    background-color: var(--color-neutral-soft);
-    color: var(--color-ink-muted);
-    font-size: 0.75rem;
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-  }
-  .block-count[data-alert="true"] {
-    background-color: var(--color-xp);
-    color: var(--color-xp-ink);
-  }
-
-  .block-rule {
-    flex: 1;
-    height: 1px;
-    min-width: 1rem;
-    background-color: var(--color-line);
   }
 
   /* ---------- Call-out --------------------------------------------------- */
@@ -205,4 +65,392 @@
     color: var(--color-ink-subtle);
     font-size: 0.875rem;
   }
+}
+
+/* =========================================================================
+   TILES AND THE BENTO GRID
+   -------------------------------------------------------------------------
+   A TILE is the app's one container for "a region of a page": a dashboard
+   widget, the whole month grid on the calendar, the mission board, the
+   grocery list. Same box, same header, same counts everywhere, so a page
+   is read as a set of tiles rather than as whatever that page invented.
+
+   The BENTO grid arranges them on the dashboard, where several tiles of
+   different sizes share a screen. Twelve columns on a desktop, six on a
+   tablet, one on a phone -- a tile declares the width it wants and the
+   grid honors it when there is room. A feature page usually has no grid
+   at all: its tiles are full width and simply stack.
+
+   NOTE: the page-level container used to be called `.block`. It is not
+   any more, and must not be again: `block` is a Tailwind display utility
+   (`display: block`), which three places in the app were legitimately
+   using on an element that also picked up the component's padding,
+   border and tint. Tailwind owns that word.
+
+     <div class="bento">
+       <section class="tile tone-missions" data-span="8">
+         <header class="tile-head">
+           <h2 class="tile-title"><ShieldCheck /> Waiting for you</h2>
+           <span class="tile-count">2</span>
+         </header>
+         ...
+       </section>
+       <section class="tile tone-weather" data-span="4" data-rows="2"> ... </section>
+     </div>
+
+   COLOR IS THE POINT. A tile is filled with its feature's tone, so the
+   household learns where things live by color before it reads a word:
+   amber is the economy, sage is food and supplies, lilac is time, sky is
+   the weather. Content that is itself a list of cards sits on a plain
+   tile (data-plain) so the cards inside still read as cards.
+   ========================================================================= */
+
+@layer components {
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--gap);
+    align-items: start;
+  }
+
+  /* One column by default: on a phone every tile is full width, in the
+     order they are written. */
+  .bento > * {
+    grid-column: span 12;
+    min-width: 0;
+  }
+
+  @media (width >= 48rem) {
+    .bento > [data-span="3"],
+    .bento > [data-span="4"],
+    .bento > [data-span="5"],
+    .bento > [data-span="6"] {
+      grid-column: span 6;
+    }
+  }
+
+  @media (width >= 80rem) {
+    .bento > [data-span="3"] { grid-column: span 3; }
+    .bento > [data-span="4"] { grid-column: span 4; }
+    .bento > [data-span="5"] { grid-column: span 5; }
+    .bento > [data-span="6"] { grid-column: span 6; }
+    .bento > [data-span="7"] { grid-column: span 7; }
+    .bento > [data-span="8"] { grid-column: span 8; }
+    .bento > [data-span="9"] { grid-column: span 9; }
+
+    /* Only worth spanning rows once there are rows to span. */
+    .bento > [data-rows="2"] { grid-row: span 2; }
+  }
+
+  /* A column of tiles inside the grid.
+     Grid rows are as tall as their tallest cell, so two tiles side by
+     side leave a hole under the shorter one -- and on a dashboard the
+     heights are driven by content nobody controls. Columns pack
+     vertically instead, which is what a bento layout actually looks
+     like once real data is in it. The grid still decides how wide each
+     column is and when they stack. */
+  .bento-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    min-width: 0;
+  }
+
+  /* ---------- A tile ---------------------------------------------------- */
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 1.125rem;
+    border: 1px solid var(--tone-line);
+    border-radius: var(--radius-2xl);
+    background-color: var(--tone-soft);
+  }
+
+  /* A tile holding cards of its own. Tinting this one too would leave the
+     cards inside with nothing to stand out against. */
+  .tile[data-plain="true"] {
+    border-color: var(--color-line);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-xs);
+  }
+
+  /* Tiles stacked straight down a page instead of laid into the bento --
+     the mission board's two lists. In the grid it is the gap that keeps
+     them apart; this gives a plain stack the same rhythm, from the same
+     token, so two tinted tiles never read as one block. */
+  .page > .tile + .tile {
+    margin-top: var(--gap);
+  }
+
+  .tile-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem 0.75rem;
+    min-height: 1.75rem;
+  }
+
+  .tile-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: var(--tone-ink);
+  }
+  /* Several widgets sharing one screen; the title is a label, not a
+     heading, so it steps down. */
+  .bento .tile-title {
+    font-size: 0.9375rem;
+    letter-spacing: -0.005em;
+  }
+  .tile[data-plain="true"] .tile-title {
+    color: var(--color-ink);
+  }
+  .tile-title svg {
+    width: 1.0625rem;
+    height: 1.0625rem;
+    color: var(--tone-solid);
+  }
+
+  /* Whatever follows the title is trailing content -- a count, a button --
+     so it goes to the far end without each header saying so. */
+  .tile-head > .tile-title + * {
+    margin-left: auto;
+  }
+
+  /* A header with SEVERAL trailing controls (the calendar's back / today
+     / forward) puts this between the title and the first of them: it is
+     the flex spacer that keeps the group together at the far end. It
+     draws nothing -- the tinted tile already separates itself from the
+     page, and a hairline across it would be noise. */
+  .tile-rule {
+    flex: 1;
+    min-width: 1rem;
+  }
+  /* Narrow enough and the spacer cannot do its job on one line: it
+     becomes the line break instead, so the controls stay together on a
+     row of their own rather than wrapping one at a time. */
+  @media (width < 40rem) {
+    .tile-rule {
+      flex-basis: 100%;
+      height: 0;
+    }
+  }
+
+  /* A quiet readout in the header -- "1 of 3 collected" -- where a count
+     in a pill would be too loud. */
+  .tile-meta {
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tile-count {
+    min-width: 1.5rem;
+    padding: 0 0.4375rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--tone-solid);
+    color: var(--tone-on);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.5rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Something is waiting on a person, not merely counted. */
+  .tile-count[data-alert="true"] {
+    background-color: var(--color-xp);
+    color: var(--color-xp-ink);
+  }
+
+  /* Content that is one plain list or readout rather than cards of its
+     own. It takes the page surface so it reads as a single object
+     sitting ON the tinted tile -- which a mission card does for free and
+     an agenda does not. */
+  .tile-body {
+    padding: 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+  }
+  .tile[data-plain="true"] .tile-body {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* ---------- Numbers on a tile ----------------------------------------- */
+  /* A figure is the whole point of a small tile, so it is set at display
+     size and the label underneath stays quiet. */
+  .tile-figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem 2rem;
+  }
+
+  .tile-figure {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .tile-figure-value {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .tile-figure-value[data-xp="true"] {
+    color: var(--color-xp-text);
+  }
+  .tile-figure-value[data-alert="true"] {
+    color: var(--color-danger);
+  }
+
+  .tile-figure-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-ink-subtle);
+  }
+
+  /* ---------- The greeting tile ----------------------------------------- */
+  .tile-hero {
+    gap: 1.25rem;
+    padding: 1.5rem;
+  }
+
+  .tile-hero-greeting {
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 3vw, 2.125rem);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  .tile-hero-sub {
+    margin-top: 0.375rem;
+    color: var(--color-ink-muted);
+    font-size: 0.9375rem;
+  }
+
+  /* ---------- Quiet line inside a tile ---------------------------------- */
+  .tile-quiet {
+    color: var(--color-ink-muted);
+    font-size: 0.875rem;
+  }
+
+  /* A tile that holds a scrolling list keeps its own height in check, so
+     one long list cannot stretch the row its neighbors sit in. */
+  .tile-scroll {
+    max-height: 22rem;
+    overflow-y: auto;
+    margin: -0.25rem;
+    padding: 0.25rem;
+  }
+  /* =====================================================================
+     THE BENTO, REDRESSED
+     ---------------------------------------------------------------------
+     A dashboard is read at a glance, and a wall of tinted panels is the
+     hardest thing to glance at: every tile shouts at the same volume, and
+     amber behind a whole card stops being the colour of the economy and
+     becomes mud -- brown in the dark theme, dishwater in the light one.
+
+     So inside the bento -- and only there -- a tile is a plain card on
+     the page surface, and its tone survives as ACCENT: the rule along its
+     top edge, the icon in its title, the figure in its count. The tinted
+     tile is untouched everywhere else (the mission board, the shelf),
+     where one tile owns the page and the tint is the subject.
+     ===================================================================== */
+  .bento {
+    /* The page token is set for sections a screen apart; tiles in a grid
+       read as one object and want less air between them. */
+    --bento-gap: clamp(0.75rem, calc(var(--gap) * 0.7), 1.125rem);
+    gap: var(--bento-gap);
+  }
+  .bento-col {
+    gap: var(--bento-gap);
+  }
+
+  .bento .tile {
+    position: relative;
+    gap: 0.75rem;
+    padding: 1rem 1.125rem;
+    border-color: var(--color-line);
+    border-radius: var(--radius-xl);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-xs), var(--edge-top);
+    overflow: hidden;
+  }
+
+  /* The one piece of colour the card keeps. */
+  .bento .tile[data-accent="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background-color: var(--tone-solid);
+  }
+
+  /* A tile whose content is cards of its own steps BACK rather than
+     forward: the page surface is where the cards live, so the tile under
+     them takes the canvas. Without it a white card on a white tile is a
+     rectangle of hairlines, and the nesting stops reading at a glance. */
+  .bento .tile[data-field="true"] {
+    background-color: var(--color-canvas);
+    box-shadow: none;
+  }
+
+  /* Ink on a neutral card; the icon carries the tone on its own. */
+  .bento .tile .tile-title {
+    color: var(--color-ink);
+  }
+
+  /* A list of cards no longer needs a surface of its own to sit on -- the
+     tile already is one -- so the second border and its padding go. */
+  .bento .tile .tile-body {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* ---------- The greeting band ----------------------------------------- */
+  /* Was a stack: headline, sub, then a row of figures three deep. On
+     anything wider than a phone the figures sit beside the sentence they
+     summarise, which is one scroll-length of empty card reclaimed. */
+  .bento .tile-hero {
+    gap: 1rem;
+    padding: 1.25rem 1.375rem;
+  }
+
+  @media (width >= 48rem) {
+    .bento .tile-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 1.5rem 2rem;
+    }
+    .bento .tile-hero .tile-figures {
+      gap: 0.75rem 2rem;
+    }
+  }
+
+  /* ---------- The household band ---------------------------------------- */
+  /* The roster is the reason a parent opens this page: who is in the
+     house and how each of them is doing. It gets the full width and its
+     members get cards, rather than a column of rows filed under the
+     weather. */
+  .tile-band .tile-head {
+    margin-bottom: 0.125rem;
+  }
+
 }

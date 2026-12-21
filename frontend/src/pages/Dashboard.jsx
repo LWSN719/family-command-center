@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+    CalendarDays,
     CloudSun,
     KeyRound,
     ListChecks,
     LogOut,
     ShieldCheck,
+    UserCog,
     Users,
     Plus,
 } from "lucide-react";
 
 import AppShell from "../layouts/AppShell.jsx";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import LocationSearch from "../components/LocationSearch";
 import WeatherWidget from "../components/WeatherWidget";
 import HolidayWidget from "../components/HolidayWidget";
@@ -20,6 +22,7 @@ import MissionCard from "../components/missions/MissionCard";
 import SkeletonList from "../components/SkeletonList";
 import AddChildForm from "../components/household/AddChildForm";
 import ResetPinForm from "../components/household/ResetPinForm";
+import ManageMembers from "../components/household/ManageMembers";
 
 import {
     getHousehold,
@@ -33,6 +36,7 @@ import {
     displayName,
     initialsFor,
 } from "../utils/profile";
+import { LOCALE } from "../utils/dates.js";
 
 function listOf(data) {
     return Array.isArray(data) ? data : (data?.results ?? []);
@@ -65,6 +69,7 @@ export default function Dashboard() {
     const [showAddChildForm, setShowAddChildForm] = useState(false);
     // The child whose PIN a parent is resetting, if any.
     const [resettingPinFor, setResettingPinFor] = useState(null);
+    const [managingMembers, setManagingMembers] = useState(false);
 
     const householdId = user.household?.id;
 
@@ -106,7 +111,7 @@ export default function Dashboard() {
             if (missionsResult.status === "fulfilled") {
                 setMissions(listOf(missionsResult.value));
             } else {
-                setMissionsError("Unable to load missions.");
+                setMissionsError("Couldn't load missions.");
             }
 
             setMissionsLoading(false);
@@ -142,7 +147,7 @@ export default function Dashboard() {
         };
     }, [householdId, user.id, user.role]);
 
-    const today = new Date().toLocaleDateString(undefined, {
+    const today = new Date().toLocaleDateString(LOCALE, {
         weekday: "long",
         month: "long",
         day: "numeric",
@@ -177,6 +182,22 @@ export default function Dashboard() {
         setMembers((previous) =>
             previous.map((entry) =>
                 entry.id === member.id ? { ...entry, has_pin: true } : entry
+            )
+        );
+    };
+
+    /* The server has already stored the new role by the time this runs,
+       so the roster takes the row it sent back rather than guessing. The
+       member themselves picks it up on their next load -- /auth/me/ is
+       re-read on mount and on every profile switch -- and their very next
+       request already carries it, because authorization reads the stored
+       role and not anything cached in the session. */
+    const handleRoleChanged = (member) => {
+        setMembers((previous) =>
+            previous.map((entry) =>
+                entry.id === member.id
+                    ? { ...entry, role: member.role }
+                    : entry
             )
         );
     };
@@ -217,17 +238,36 @@ export default function Dashboard() {
             : 0
         : 0;
 
-    const rosterBlock = (
-        <section className="block">
-            <header className="block-head">
-                <h2 className="block-title">
+    /* ---- The tiles both dashboards are built from ---------------------
+       A parent and a child see different things, but they should not
+       see two different designs. Each tile is defined once here and
+       placed by whichever branch wants it. */
+
+    const rosterTile = (
+        <section
+            className="tile tile-band"
+            data-plain="true"
+            data-field="true"
+        >
+            <header className="tile-head">
+                <h2 className="tile-title">
                     <Users aria-hidden="true" /> Household
                 </h2>
-                <span className="block-rule" />
+
+                {isParent && members.length > 0 && (
+                    <button
+                        className="btn btn-ghost btn-sm"
+                        type="button"
+                        onClick={() => setManagingMembers(true)}
+                    >
+                        <UserCog size={15} />
+                        Manage members
+                    </button>
+                )}
             </header>
 
             {members.length ? (
-                <div className="roster">
+                <div className="roster" data-layout="cards">
                     {members.map((member) => (
                         <RosterMember
                             key={member.id}
@@ -243,58 +283,70 @@ export default function Dashboard() {
                     ))}
                 </div>
             ) : (
-                <p className="quiet">Just you so far.</p>
+                <p className="tile-quiet">Just you so far.</p>
+            )}
+
+            {/* The code a new member joins with. Parents only: it is the
+                household's front door, not a fact for everyone. */}
+            {isParent && household?.invite_code && (
+                <>
+                    <p className="tile-figure-label">Invite code</p>
+                    <div className="code-display">
+                        <code>{household.invite_code}</code>
+                    </div>
+                </>
             )}
         </section>
     );
 
-    const aside = (
-        <aside className="aside-stack">
-            <div className="aside-block">
-                <p className="aside-label">
+    const weatherTile = (
+        <section className="tile tone-weather" data-accent="true">
+            <header className="tile-head">
+                <h2 className="tile-title">
                     <CloudSun aria-hidden="true" /> Outside
-                </p>
+                </h2>
+            </header>
 
-                <WeatherWidget refreshKey={weatherRefresh} />
+            <WeatherWidget refreshKey={weatherRefresh} />
 
-                {isParent && householdId && (
-                    <LocationSearch
-                        householdId={householdId}
-                        onLocationSaved={() =>
-                            setWeatherRefresh((previous) => previous + 1)
-                        }
-                    />
-                )}
-            </div>
-
-            <div className="aside-block">
-                <p className="aside-label">Coming up</p>
-                <HolidayWidget refreshKey={weatherRefresh} />
-            </div>
-
-            {isParent && household?.invite_code && (
-                <div className="aside-block">
-                    <p className="aside-label">Invite code</p>
-                    <div className="code-display">
-                        <code>{household.invite_code}</code>
-                    </div>
-                </div>
+            {/* Only a parent sets where the household is. */}
+            {isParent && householdId && (
+                <LocationSearch
+                    householdId={householdId}
+                    onLocationSaved={() =>
+                        setWeatherRefresh((previous) => previous + 1)
+                    }
+                />
             )}
-        </aside>
+        </section>
     );
 
-    const missionBlock = (title, list, emptyLine) => (
-        <section className="block">
-            <header className="block-head">
-                <h2 className="block-title">
+    const comingUpTile = (
+        <section className="tile tone-calendar" data-accent="true">
+            <header className="tile-head">
+                <h2 className="tile-title">
+                    <CalendarDays aria-hidden="true" /> Coming up
+                </h2>
+            </header>
+
+            <HolidayWidget refreshKey={weatherRefresh} />
+        </section>
+    );
+
+    const missionTile = (title, list, emptyLine) => (
+        <section
+            className="tile tone-missions"
+            data-accent="true"
+            data-field="true"
+        >
+            <header className="tile-head">
+                <h2 className="tile-title">
                     <ListChecks aria-hidden="true" /> {title}
                 </h2>
 
                 {list.length > 0 && (
-                    <span className="block-count">{list.length}</span>
+                    <span className="tile-count">{list.length}</span>
                 )}
-
-                <span className="block-rule" />
 
                 {isParent && (
                     <button
@@ -303,7 +355,7 @@ export default function Dashboard() {
                         onClick={() => setShowMissionForm(true)}
                         disabled={missionsLoading}
                     >
-                        <Plus size={16} />
+                        <Plus size={15} />
                         New mission
                     </button>
                 )}
@@ -316,7 +368,7 @@ export default function Dashboard() {
                     <p>{missionsError}</p>
                 </div>
             ) : list.length ? (
-                <ul className="mission-list">
+                <ul className="mission-list tile-scroll">
                     {list.map((mission) => (
                         <MissionCard
                             key={mission.id}
@@ -328,7 +380,7 @@ export default function Dashboard() {
                     ))}
                 </ul>
             ) : (
-                <p className="quiet">{emptyLine}</p>
+                <p className="tile-quiet">{emptyLine}</p>
             )}
         </section>
     );
@@ -385,206 +437,245 @@ export default function Dashboard() {
             </header>
 
             {isParent ? (
-                /* ---------------- PARENT: run the household ------------ */
-                <div className="stack">
-                    <div className="status-strip">
-                        <div className="status-figure">
-                            <span className="status-figure-value">
-                                {members.length}
-                            </span>
-                            <span className="status-figure-label">
-                                In the household
-                            </span>
-                        </div>
+                /* ---------------- PARENT: run the household ------------
+                   Bento, and the order is the argument. Two full-width
+                   bands first: the state of the household in figures,
+                   then the household itself -- who is in it and how far
+                   each of them is round their level, which is what a
+                   parent opens this page to see.
 
-                        <div className="status-figure">
-                            <span className="status-figure-value">
-                                {open.length}
-                            </span>
-                            <span className="status-figure-label">
-                                Missions open
-                            </span>
-                        </div>
-
-                        <div className="status-figure">
-                            <span
-                                className="status-figure-value"
-                                data-alert={
-                                    awaiting.length > 0 ? "true" : undefined
-                                }
-                            >
-                                {awaiting.length}
-                            </span>
-                            <span className="status-figure-label">
-                                Waiting on you
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="deck">
-                        <div className="stack">
-                            {/* The parent's actual job comes first. */}
-                            <section className="block">
-                                <header className="block-head">
-                                    <h2 className="block-title">
-                                        <ShieldCheck aria-hidden="true" />
-                                        Waiting for your approval
-                                    </h2>
-
-                                    {awaiting.length > 0 && (
-                                        <span
-                                            className="block-count"
-                                            data-alert="true"
-                                        >
-                                            {awaiting.length}
-                                        </span>
-                                    )}
-
-                                    <span className="block-rule" />
-                                </header>
-
-                                {missionsLoading ? (
-                                    <SkeletonList
-                                        rows={1}
-                                        label="Loading approvals"
-                                    />
-                                ) : awaiting.length ? (
-                                    <ul className="mission-list">
-                                        {awaiting.map((mission) => (
-                                            <MissionCard
-                                                key={mission.id}
-                                                mission={mission}
-                                                user={user}
-                                                members={members}
-                                                onUpdated={
-                                                    handleMissionUpdated
-                                                }
-                                            />
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="quiet">
-                                        Nothing to review. Approved missions
-                                        pay out straight away.
-                                    </p>
-                                )}
-                            </section>
-
-                            {missionBlock(
-                                "Everything else",
-                                open,
-                                "No open missions. Create one to get the household moving."
-                            )}
-                        </div>
-
-                        <div className="stack">
-                            {rosterBlock}
-
-                            {aside}
-                        </div>
-                    </div>
-                </div>
-            ) : (
-                /* ---------------- CHILD: play it ----------------------- */
-                <div className="stack">
-                    <section className="hero-progress">
-                        <span className="ring-wrap">
-                            <span
-                                className="ring ring-xl"
-                                style={{ "--p": progress }}
-                            >
-                                <span
-                                    className="avatar"
-                                    data-color={user.avatar_color}
-                                    aria-hidden="true"
-                                >
-                                    {initialsFor(user)}
-                                </span>
-                            </span>
-
-                            <span className="ring-level">
-                                {xp?.level ?? 1}
-                            </span>
-                        </span>
-
+                   Under them the working split: what stops if this
+                   parent does not act, then everything else, with the
+                   reference column (weather, dates) beside it. Columns
+                   rather than a free grid down there: see .bento-col. */
+                <div className="bento">
+                    <section className="tile tile-hero" data-plain="true">
                         <div>
-                            <div className="hero-figures">
-                                <div className="hero-figure">
-                                    <span
-                                        className="hero-figure-value"
-                                        data-xp="true"
-                                    >
-                                        {xp?.xp_balance ??
-                                            user.xp_balance ??
-                                            0}
-                                    </span>
-                                    <span className="hero-figure-label">
-                                        To spend
-                                    </span>
-                                </div>
+                            <p className="tile-hero-greeting">
+                                {awaiting.length
+                                    ? `${awaiting.length} ${
+                                          awaiting.length === 1
+                                              ? "mission needs"
+                                              : "missions need"
+                                      } your approval.`
+                                    : "Everything's handled."}
+                            </p>
+                            <p className="tile-hero-sub">
+                                {open.length
+                                    ? `${open.length} open ${
+                                          open.length === 1
+                                              ? "mission"
+                                              : "missions"
+                                      } across the household.`
+                                    : "No open missions right now."}
+                            </p>
+                        </div>
 
-                                <div className="hero-figure">
-                                    <span className="hero-figure-value">
-                                        {xp?.xp_lifetime ??
-                                            user.xp_total ??
-                                            0}
-                                    </span>
-                                    <span className="hero-figure-label">
-                                        Earned all time
-                                    </span>
-                                </div>
-
-                                <div className="hero-figure">
-                                    <span className="hero-figure-value">
-                                        {myOpen.length}
-                                    </span>
-                                    <span className="hero-figure-label">
-                                        Missions to do
-                                    </span>
-                                </div>
+                        <div className="tile-figures">
+                            <div className="tile-figure">
+                                <span className="tile-figure-value">
+                                    {members.length}
+                                </span>
+                                <span className="tile-figure-label">
+                                    In the household
+                                </span>
                             </div>
 
-                            <div className="hero-track">
-                                <div className="meter-label">
-                                    <span>
-                                        {xp
-                                            ? `${xp.xp_into_level} / ${xp.xp_for_next_level} XP`
-                                            : "\u00a0"}
-                                    </span>
-                                    <span>
-                                        {xp
-                                            ? `${
-                                                  xp.xp_for_next_level -
-                                                  xp.xp_into_level
-                                              } to level ${xp.level + 1}`
-                                            : "\u00a0"}
-                                    </span>
-                                </div>
+                            <div className="tile-figure">
+                                <span className="tile-figure-value">
+                                    {open.length}
+                                </span>
+                                <span className="tile-figure-label">
+                                    Missions open
+                                </span>
+                            </div>
 
-                                <progress
-                                    className="meter meter-xp"
-                                    value={xp ? xp.xp_into_level : 0}
-                                    max={xp ? xp.xp_for_next_level : 1}
+                            <div className="tile-figure">
+                                <span
+                                    className="tile-figure-value"
+                                    data-alert={
+                                        awaiting.length > 0 ? "true" : undefined
+                                    }
                                 >
-                                    {xp
-                                        ? `${xp.xp_into_level} of ${xp.xp_for_next_level}`
-                                        : "Loading"}
-                                </progress>
+                                    {awaiting.length}
+                                </span>
+                                <span className="tile-figure-label">
+                                    Waiting on you
+                                </span>
                             </div>
                         </div>
                     </section>
 
-                    <div className="deck">
-                        {missionBlock(
+                    {/* The household itself, across the full width:
+                        every member, their level and how far round it
+                        they are. It was a list filed under the weather
+                        in the narrow column. */}
+                    {rosterTile}
+
+                    <div className="bento-col" data-span="8">
+                        <section
+                            className="tile tone-missions"
+                            data-accent="true"
+                            data-field="true"
+                        >
+                            <header className="tile-head">
+                                <h2 className="tile-title">
+                                    <ShieldCheck aria-hidden="true" />
+                                    Waiting for your approval
+                                </h2>
+
+                                {awaiting.length > 0 && (
+                                    <span className="tile-count">
+                                        {awaiting.length}
+                                    </span>
+                                )}
+                            </header>
+
+                            {missionsLoading ? (
+                                <SkeletonList rows={1} label="Loading approvals" />
+                            ) : awaiting.length ? (
+                                <ul className="mission-list tile-scroll">
+                                    {awaiting.map((mission) => (
+                                        <MissionCard
+                                            key={mission.id}
+                                            mission={mission}
+                                            user={user}
+                                            members={members}
+                                            onUpdated={handleMissionUpdated}
+                                        />
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="tile-quiet">
+                                    Nothing to review. Approved missions pay out
+                                    right away.
+                                </p>
+                            )}
+                        </section>
+
+                        {missionTile(
+                            "Everything else",
+                            open,
+                            "No open missions. Create one to get the household moving."
+                        )}
+                    </div>
+
+                    <div className="bento-col" data-span="4">
+                        {weatherTile}
+
+                        {comingUpTile}
+                    </div>
+                </div>
+            ) : (
+                /* ---------------- CHILD: play it -----------------------
+                   The same bento as the parent sees, holding what a kid
+                   actually came for: their level, their missions, and
+                   nothing they cannot act on. */
+                <div className="bento">
+                    <div className="bento-col" data-span="8">
+                        <section
+                            className="tile tile-hero hero-progress"
+                            data-plain="true"
+                        >
+                            <span className="xp-ring-wrap">
+                                <span
+                                    className="xp-ring xp-ring-xl"
+                                    style={{ "--p": progress }}
+                                >
+                                    <span
+                                        className="avatar"
+                                        data-color={user.avatar_color}
+                                        aria-hidden="true"
+                                    >
+                                        {initialsFor(user)}
+                                    </span>
+                                </span>
+
+                                <span className="xp-ring-level">
+                                    {xp?.level ?? 1}
+                                </span>
+                            </span>
+
+                            <div>
+                                <div className="hero-figures">
+                                    <div className="hero-figure">
+                                        <span
+                                            className="hero-figure-value"
+                                            data-xp="true"
+                                        >
+                                            {xp?.xp_balance ??
+                                                user.xp_balance ??
+                                                0}
+                                        </span>
+                                        <span className="hero-figure-label">
+                                            To spend
+                                        </span>
+                                    </div>
+
+                                    <div className="hero-figure">
+                                        <span className="hero-figure-value">
+                                            {xp?.xp_lifetime ??
+                                                user.xp_total ??
+                                                0}
+                                        </span>
+                                        <span className="hero-figure-label">
+                                            Earned all time
+                                        </span>
+                                    </div>
+
+                                    <div className="hero-figure">
+                                        <span className="hero-figure-value">
+                                            {myOpen.length}
+                                        </span>
+                                        <span className="hero-figure-label">
+                                            Missions to do
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="hero-track">
+                                    <div className="meter-label">
+                                        <span>
+                                            {xp
+                                                ? `${xp.xp_into_level} / ${xp.xp_for_next_level} XP`
+                                                : "\u00a0"}
+                                        </span>
+                                        <span>
+                                            {xp
+                                                ? `${
+                                                      xp.xp_for_next_level -
+                                                      xp.xp_into_level
+                                                  } to level ${xp.level + 1}`
+                                                : "\u00a0"}
+                                        </span>
+                                    </div>
+
+                                    <progress
+                                        className="meter meter-xp"
+                                        value={xp ? xp.xp_into_level : 0}
+                                        max={xp ? xp.xp_for_next_level : 1}
+                                    >
+                                        {xp
+                                            ? `${xp.xp_into_level} of ${xp.xp_for_next_level}`
+                                            : "Loading"}
+                                    </progress>
+                                </div>
+                            </div>
+                        </section>
+
+                        {missionTile(
                             "Your missions",
                             mine,
                             "Nothing assigned to you right now."
                         )}
+                    </div>
 
-                        <div className="stack">
-                            {rosterBlock}
-                            {aside}
-                        </div>
+                    <div className="bento-col" data-span="4">
+                        {weatherTile}
+
+                        {rosterTile}
+
+                        {comingUpTile}
                     </div>
                 </div>
             )}
@@ -612,6 +703,15 @@ export default function Dashboard() {
                     onSuccess={handlePinReset}
                 />
             )}
+
+            {managingMembers && (
+                <ManageMembers
+                    members={members}
+                    currentUser={user}
+                    onClose={() => setManagingMembers(false)}
+                    onRoleChanged={handleRoleChanged}
+                />
+            )}
         </AppShell>
     );
 }
@@ -635,9 +735,9 @@ function RosterMember({ member, summary, isSelf, onResetPin }) {
             : 0;
 
     return (
-        <div className="roster-member">
-            <span className="ring-wrap">
-                <span className="ring ring-sm" style={{ "--p": progress }}>
+        <div className="roster-member" data-self={isSelf ? "true" : undefined}>
+            <span className="xp-ring-wrap">
+                <span className="xp-ring xp-ring-md" style={{ "--p": progress }}>
                     <span
                         className="avatar"
                         data-color={member.avatar_color}
@@ -648,7 +748,7 @@ function RosterMember({ member, summary, isSelf, onResetPin }) {
                 </span>
 
                 {level != null && (
-                    <span className="ring-level">{level}</span>
+                    <span className="xp-ring-level">{level}</span>
                 )}
             </span>
 
@@ -661,6 +761,17 @@ function RosterMember({ member, summary, isSelf, onResetPin }) {
                 <p className="roster-role">
                     {ROLE_LABEL[member.role] ?? member.role}
                 </p>
+
+                {/* The ring says how far round the level they are; this
+                    says it again at a size you can read across a room.
+                    Only drawn when the API gave us real progress. */}
+                {summary != null && (
+                    <span
+                        className="roster-bar"
+                        style={{ "--p": progress }}
+                        aria-hidden="true"
+                    />
+                )}
             </div>
 
             <div className="roster-stat">

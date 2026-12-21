@@ -43,7 +43,7 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
         }
 
         if (pin !== confirmPin) {
-            setError("The two PINs do not match.");
+            setError("Those PINs don't match.");
             return;
         }
 
@@ -60,7 +60,7 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
             setError(
                 data.detail ||
                     fieldError?.[0] ||
-                    "Could not add this child. Check the details and try again."
+                    "Couldn't add this child. Check the details and try again."
             );
         } finally {
             setLoading(false);

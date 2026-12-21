@@ -237,6 +237,27 @@
   .holiday svg {
     width: 0.8125rem;
     height: 0.8125rem;
+    flex-shrink: 0;
+  }
+
+  /* In a month cell the column can be about 50px wide, so the name is
+     allowed to stop rather than run past the cell edge. */
+  .month-cell .holiday {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* On a phone two letters of a holiday name are worse than none, and an
+     event in the same cell is already reduced to a dot. The flag alone
+     marks the day; tapping it opens the agenda underneath, which names
+     the holiday in full. */
+  @media (width < 48rem) {
+    .month-cell .holiday {
+      font-size: 0;
+      gap: 0;
+    }
   }
 
   /* An event block. */

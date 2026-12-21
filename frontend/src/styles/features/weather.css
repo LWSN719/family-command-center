@@ -28,7 +28,7 @@
   .weather-icon {
     width: 2.5rem;
     height: 2.5rem;
-    color: light-dark(var(--color-lake-600), var(--color-lake-300));
+    color: light-dark(var(--color-sky-600), var(--color-sky-300));
     stroke-width: 1.5;
   }
 
@@ -81,7 +81,7 @@
   .forecast-day svg {
     width: 1.375rem;
     height: 1.375rem;
-    color: light-dark(var(--color-lake-600), var(--color-lake-300));
+    color: light-dark(var(--color-sky-600), var(--color-sky-300));
     stroke-width: 1.75;
   }
   .forecast-day small {
@@ -110,12 +110,12 @@
 }
 
 /* =========================================================================
-   DASHBOARD WIDGETS -- the aside's weather and holiday readouts
+   DASHBOARD WIDGETS -- the weather and holiday readouts
    -------------------------------------------------------------------------
-   These live in a narrow column beside the main content, so they are set
-   as compact readouts rather than as cards: one big figure for the
+   These sit on a bento tile in the dashboard's narrow column, so they are
+   set as compact readouts rather than as cards: one big figure for the
    temperature, and a tight list for what is coming up. No headings --
-   the .aside-label above them already says what they are.
+   the tile's own .tile-title above them already says what they are.
    ========================================================================= */
 @layer components {
   .widget-note {
@@ -187,7 +187,7 @@
     font-variant-numeric: tabular-nums;
   }
   .holiday-item[data-soon="true"] .holiday-name { font-weight: 600; }
-  .holiday-item[data-soon="true"] .holiday-away { color: var(--color-xp); }
+  .holiday-item[data-soon="true"] .holiday-away { color: var(--color-xp-text); }
 }
 
 @layer components {

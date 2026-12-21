@@ -28,7 +28,7 @@ export default function ResetPinForm({ member, onClose, onSuccess }) {
         }
 
         if (pin !== confirmPin) {
-            setError("The two PINs do not match.");
+            setError("Those PINs don't match.");
             return;
         }
 
@@ -42,7 +42,7 @@ export default function ResetPinForm({ member, onClose, onSuccess }) {
             const data = err.response?.data ?? {};
             const fieldError = Object.values(data).find(Array.isArray);
             setError(
-                data.detail || fieldError?.[0] || "Could not change the PIN."
+                data.detail || fieldError?.[0] || "Couldn't change the PIN."
             );
         } finally {
             setLoading(false);
@@ -94,7 +94,7 @@ export default function ResetPinForm({ member, onClose, onSuccess }) {
                                 {displayName(member)}
                             </span>
                             <span className="member-meta">
-                                Their old PIN stops working straight away.
+                                Their old PIN stops working right away.
                             </span>
                         </span>
                     </div>

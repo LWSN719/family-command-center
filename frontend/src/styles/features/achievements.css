@@ -43,7 +43,7 @@
   .achievement[data-tier="gold"] {
     --tier: var(--color-gold);
     --tier-soft: var(--color-gold-soft);
-    --tier-ink: light-dark(var(--color-marigold-800), var(--color-marigold-200));
+    --tier-ink: light-dark(var(--color-amber-800), var(--color-amber-200));
   }
 
   .medal {

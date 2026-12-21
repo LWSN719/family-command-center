@@ -3,7 +3,7 @@ import { House, KeyRound } from "lucide-react";
 
 import AuthLayout from "../layouts/AuthLayout.jsx";
 import { createHousehold, joinHousehold } from "../services/householdService";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 export default function HouseholdSetup() {
     const { refreshUser, logout } = useAuth();
@@ -30,8 +30,8 @@ export default function HouseholdSetup() {
             setError(
                 err.response?.data?.detail ??
                     (mode === "create"
-                        ? "Unable to create household."
-                        : "Unable to join household.")
+                        ? "Couldn't create your household."
+                        : "Couldn't join that household.")
             );
         } finally {
             setLoading(false);

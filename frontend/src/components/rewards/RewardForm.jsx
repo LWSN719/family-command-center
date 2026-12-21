@@ -97,10 +97,10 @@ export default function RewardForm({ reward = null, onClose, onSaved }) {
                 // DRF field errors, e.g. { xp_cost: ["Ensure this value ..."] }
                 setFieldErrors(data);
                 if (!Object.keys(data).length) {
-                    setError("Could not save this reward.");
+                    setError("Couldn't save this reward.");
                 }
             } else {
-                setError("Could not save this reward.");
+                setError("Couldn't save this reward.");
             }
         } finally {
             setLoading(false);

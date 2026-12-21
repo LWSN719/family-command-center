@@ -59,8 +59,8 @@
     --note-edge: light-dark(var(--color-pine-200), #24413a);
   }
   .note[data-color="blue"] {
-    --note-paper: light-dark(var(--color-lake-50), #16222a);
-    --note-edge: light-dark(var(--color-lake-200), #23394a);
+    --note-paper: light-dark(var(--color-sky-50), #16222a);
+    --note-edge: light-dark(var(--color-sky-200), #23394a);
   }
   .note[data-color="pink"] {
     --note-paper: light-dark(#fcf0f4, #2a1b21);

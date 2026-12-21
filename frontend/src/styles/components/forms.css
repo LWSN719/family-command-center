@@ -88,7 +88,7 @@
     color: var(--color-ink-subtle);
   }
   .input:hover {
-    border-color: var(--color-sand-500);
+    border-color: var(--color-ash-500);
   }
   .input:focus-visible {
     outline: none;
@@ -221,7 +221,7 @@
   /* Radio buttons shown as the avatar they will produce, so the choice is
      the thing itself rather than a swatch. The real <input> stays in the
      label and is hidden visually, which keeps keyboard and screen reader
-     behaviour intact.
+     behavior intact.
      <label class="color-choice">
        <input type="radio" name="avatar_color" value="green" />
        <span class="avatar avatar-lg" data-color="green">AL</span>

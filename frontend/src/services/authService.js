@@ -63,6 +63,24 @@ export const getCurrentUser = async () => {
 };
 
 /**
+ * Change the active profile's own details.
+ *
+ * There is no id in the path: /api/auth/me/ resolves to request.user, so
+ * this endpoint can only ever reach the caller's own account. The server
+ * decides what is writable -- UserSerializer marks username, role,
+ * household, xp_total and xp_balance read-only, and DRF drops a read-only
+ * key from the payload rather than failing, so sending one changes
+ * nothing.
+ *
+ * In practice that leaves first_name, last_name, email and avatar_color.
+ * Returns the refreshed profile as the API now holds it.
+ */
+export const updateCurrentUser = async (changes) => {
+    const response = await api.patch("auth/me/", changes);
+    return response.data;
+};
+
+/**
  * Leave this profile but stay in the household.
  *
  * The backend revokes the profile's token and returns the picker. The

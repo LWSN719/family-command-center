@@ -22,31 +22,50 @@ static sample content, and can be deleted once you no longer need them.
 
 ## The idea
 
-A family command center should feel like a **well-run household organizer**:
-calm, warm and orderly, not like a generic SaaS dashboard. A few deliberate
-choices carry that:
+A premium household hub: calm, modular and legible across the room, in a
+light theme and a dark one. A few deliberate choices carry that:
 
-- **Warm sand paper, deep pine sidebar.** The sidebar is the "command panel";
-  everything else sits on warm neutrals instead of cold grey and white.
-- **One hue per area of family life**, used consistently:
+- **Gray paper, colored widgets.** Light is a soft gray page with clean
+  white cards; dark is neutral charcoal with graphite cards — gray all the
+  way down, never navy. Every bit of color in the app comes from a widget,
+  never from the paper behind it.
+- **One hue per area of family life**, used consistently, so the household
+  learns where things live by color before reading a word:
 
   | Area | Color | Why |
   | --- | --- | --- |
-  | Missions (brand) | **pine** green | Steady, the core of the app |
-  | XP, rewards, badges | **marigold** | Currency and gold |
-  | Calendar, lists | **lake** blue | Calm, scheduling |
+  | Missions, XP, rewards | **amber** | One economy: earning and spending |
+  | Meals, shopping lists | **sage** | Food and household supplies |
+  | Calendar, achievements | **lilac** | Time and what it added up to |
   | Notice board | **clay** terracotta | The red pin on a corkboard |
-  | Meals | **olive** | Food and herbs |
+  | Weather | **sky** | Light through a window |
+  | Brand, primary actions | **pine** green | Steady, the app's own color |
 
-- **Binder-tab section headers.** A section title gets a short underline in
-  its area's color, like the tabs on binder dividers.
+- **Tiles.** One container for "a region of a page", filled with its
+  feature's tone: a dashboard widget, the month grid, the grocery list.
+  See `.tile` in `features/dashboard.css`; the bento grid arranges several
+  on the dashboard, and a feature page just stacks them full width.
 - **Recognizable objects instead of generic cards.** Missions have check
   circles and status rails, rewards have price tags, badges are medals, notes
-  are tinted paper slips, and the agenda is a timeline.
-- **Restraint.** Tight corners (4–8px), borders instead of heavy shadows, no
+  are tinted paper slips, and the agenda is a timeline. They sit ON a tile
+  and keep their own surface, so they still read as objects.
+- **Restraint.** Rounded but not soft, borders instead of heavy shadows, no
   gradients, no blur, and motion limited to hover and focus feedback.
 - **Type with a voice.** *Bricolage Grotesque* for headings and big numbers,
   *Figtree* for the interface. Both stay readable for children.
+
+### Light and dark
+
+`data-theme` on `<html>` sets `color-scheme`, and every semantic token is a
+`light-dark()` pair that resolves from it, so one attribute repaints the
+app. `ThemeProvider` (`src/context/ThemeContext.jsx`) owns it: three states,
+`system` (the default, and stored as the *absence* of a value), `light` and
+`dark`. A small inline script in `index.html` applies the stored choice
+before first paint so there is no flash. `ThemeToggle` is in the app header
+and on the signed-out screens.
+
+**Do not write a raw color in a component.** Both themes come from the
+tokens; a hex in a feature file is a bug in one of them.
 
 ---
 
@@ -140,21 +159,23 @@ and the tint, bar and hover are derived from it:
 
 ### 3. Color a block with a tone
 
-Generic pieces (chips, icon tiles, section underlines, notices, meters) take
+Generic pieces (tiles, chips, icon tiles, notices, meters) take
 their color from the nearest **tone class**:
 
 ```jsx
-<section className="section tone-rewards">   {/* gold section underline */}
+<section className="tile tone-rewards">     {/* amber tile */}
 <span className="chip tone-calendar">Thu 4 PM</span>
 <div className="notice tone-warning">…</div>
 <progress className="meter tone-missions" value={3} max={5} />
 ```
 
-Tones: `tone-neutral` (default), `tone-missions`, `tone-rewards`,
+Tones: `tone-neutral` (default), `tone-missions`, `tone-rewards`, `tone-xp`,
 `tone-achievements`, `tone-calendar`, `tone-lists`, `tone-board`, `tone-meals`,
-`tone-activity`, plus `tone-info`, `tone-success`, `tone-warning`,
-`tone-danger`. Palette names work too: `tone-pine`, `tone-marigold`,
-`tone-clay`, `tone-lake`, `tone-olive`.
+`tone-weather`, `tone-activity`, plus `tone-info`, `tone-success`,
+`tone-warning`, `tone-danger`. Palette names work too: `tone-pine`,
+`tone-amber`, `tone-clay`, `tone-sky`, `tone-sage`, `tone-lilac`.
+(`tone-marigold`, `tone-lake` and `tone-olive` still resolve, to amber, sky
+and sage, so older markup keeps working. Do not reach for them in new code.)
 
 ### 4. Use Tailwind utilities for one-off layout
 
@@ -172,8 +193,15 @@ Utilities always win over component classes (components live in
 `@layer components`), so `className="panel p-6"` changes the padding.
 
 **Prefer semantic colors** (`bg-surface`, `text-ink-muted`, `border-line`)
-over palette steps (`bg-sand-100`). Semantic colors switch in dark mode;
+over palette steps (`bg-ash-100`). Semantic colors switch in dark mode;
 palette steps do not.
+
+**Check the name is not Tailwind's.** A component class that collides with a
+utility loses, because utilities are layered after `@layer components`, and
+the failure is silent. This has bitten the codebase twice: `.ring` (Tailwind's
+1px box-shadow) drew a square behind every avatar, and `.block` (Tailwind's
+`display: block`) put a tinted, padded box around three spans that only wanted
+to be block-level. They are `.xp-ring` and `.tile` now.
 
 ### 5. When you need new CSS
 
@@ -202,15 +230,22 @@ working.
 Use the lightest container that works. Too many nested boxes are what make
 an interface feel generic.
 
-1. **`.section`** has no box, just a header with a rule. This is the default
-   for a page area.
-2. **`.panel`** is a bordered box. Use it when the content is one object (a
-   widget, a form, a list with its own footer). Never put a panel inside a
-   panel.
-3. **`.panel.panel-tinted`** with a tone highlights one thing, such as
+1. **`.tile`** with a tone is the default for a region of a page. It brings
+   `.tile-head`, `.tile-title`, `.tile-count`, `.tile-meta`, `.tile-rule`
+   (the flex spacer before trailing controls) and `.tile-body` (a plain
+   surface for content that is one list rather than cards). `data-plain`
+   drops the tint when the content already brings a wide white object of
+   its own.
+2. **`.bento`** arranges tiles on the dashboard: twelve columns, `data-span`
+   per tile, `.bento-col` to pack a column vertically. A feature page does
+   not need it.
+3. **`.section`** has no box, just a header with a rule. Use it inside
+   something that is already a box — a dialog, a wall-display panel.
+4. **`.panel`** is a bordered box. Use it when the content is one object (a
+   form, a list with its own toolbar). Never put a panel inside a panel.
+5. **`.panel.panel-tinted`** with a tone highlights one thing, such as
    tonight's dinner.
-4. **`.wallet`** is the single dark, high-emphasis block. Use it at most once
-   per screen.
+6. **`.wallet`** is the XP balance, amber, at most once per screen.
 
 Lists of things go in **one** container with divided rows (`.row-list`,
 `.mission-list`, `.checklist`), not one card per item. Use separate tiles
@@ -273,9 +308,10 @@ it becomes a fixed three-column board that does not scroll. Add
 
 ## Dark mode
 
-Add `data-theme="dark"` to `<html>` for the whole app, or to any container.
-Colors are defined with `light-dark()` in `tokens.css`, so each token has its
-light and dark value side by side. Nothing else changes.
+Add `data-theme="dark"` to `<html>` for the whole app, or to any container
+(the wall display does exactly this for its evening override). Colors are
+defined with `light-dark()` in `tokens.css`, so each token has its light and
+dark value side by side. Nothing else changes.
 
 ---
 

@@ -6,31 +6,45 @@ import {
     ListChecks,
     Megaphone,
     Monitor,
-    Settings,
     ShoppingCart,
     Trophy,
     Ellipsis,
     CalendarClock,
     Repeat2,
+    UserCog,
 } from "lucide-react";
 
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import BrandMark from "../components/BrandMark.jsx";
+import AccountForm from "../components/account/AccountForm.jsx";
+import ThemeToggle from "../components/ThemeToggle.jsx";
 
 /*
- * The destinations that have a route today (see App.jsx).
+ * The destinations that have a route (see App.jsx).
  *
- * The nav deliberately lists the whole app, including the parts still
- * being built -- it is the product's map. But App.jsx sends an unknown
- * path to "*", which redirects home, so a link to an unbuilt page used to
- * bounce the reader back to the dashboard with no explanation. That reads
- * as a bug rather than as "not yet".
+ * This set used to be smaller than the nav, and anything outside it
+ * rendered as a dead item marked "Soon" -- because App.jsx sends an
+ * unknown path to "*", which redirects home, and a link that silently
+ * bounced the reader back to the dashboard reads as a bug.
  *
- * So anything not in this set renders as a non-interactive item marked
- * "Soon". Ship a page, add its id here, and it becomes a link again --
- * no other change. Routing itself is untouched.
+ * Every destination the nav lists is now routed and renders, so the set
+ * covers all of them and no item is dead. The guard is kept rather than
+ * deleted: it is what keeps a future nav entry from shipping as a link to
+ * nowhere, and it costs one line to re-arm.
  */
-const BUILT = new Set(["dashboard", "missions", "rewards"]);
+const BUILT = new Set([
+    "dashboard",
+    "missions",
+    "rewards",
+    "achievements",
+    "calendar",
+    "board",
+    "meals",
+    "lists",
+    "display",
+    "more",
+]);
 
 const NAV_GROUPS = [
     {
@@ -147,6 +161,11 @@ export default function AppShell({
     topbarActions = null,
     onSwitchProfile = null,
 }) {
+    /* The account form lives here rather than on each page: the shell is
+       on every signed-in route already, so one copy serves all of them
+       and no page has to thread a handler through. */
+    const [showAccount, setShowAccount] = useState(false);
+
     return (
         <div className="app-shell">
             <aside className="sidebar" aria-label="Main navigation">
@@ -232,27 +251,33 @@ export default function AppShell({
                 </nav>
 
                 <div className="sidebar-footer">
-                    <span
+                    {/* The kitchen-tablet view. A route like any other,
+                        and gated the same way -- it just drops this
+                        chrome for a full screen read at a distance. */}
+                    <NavLink
+                        to="/display"
                         className="nav-link"
-                        data-soon="true"
-                        title="Wall display — coming soon"
+                        title="Wall display"
+                        end
                     >
                         <Monitor aria-hidden="true" />
 
                         <span className="nav-label">Wall display</span>
-                        <span className="nav-soon">Soon</span>
-                    </span>
+                    </NavLink>
 
-                    <span
+                    {/* The profile editing its own details. Named for
+                        what it does rather than "Settings", which would
+                        promise a surface the app does not have. */}
+                    <button
                         className="nav-link"
-                        data-soon="true"
-                        title="Settings — coming soon"
+                        type="button"
+                        onClick={() => setShowAccount(true)}
+                        title="Your account"
                     >
-                        <Settings aria-hidden="true" />
+                        <UserCog aria-hidden="true" />
 
-                        <span className="nav-label">Settings</span>
-                        <span className="nav-soon">Soon</span>
-                    </span>
+                        <span className="nav-label">Your account</span>
+                    </button>
 
                     {/* Switching profiles is not signing out: it drops
                         this profile's token and returns to the picker,
@@ -277,9 +302,9 @@ export default function AppShell({
                         the actions on a profile are "Switch profile"
                         above and "Sign out" in the top bar. */}
                     <div className="sidebar-member" title={member.name}>
-                        <span className="ring-wrap">
+                        <span className="xp-ring-wrap">
                             <span
-                                className="ring ring-sm"
+                                className="xp-ring xp-ring-sm"
                                 style={{ "--p": member.progress ?? 0 }}
                             >
                                 <span
@@ -292,7 +317,7 @@ export default function AppShell({
                             </span>
 
                             {member.level != null && (
-                                <span className="ring-level">
+                                <span className="xp-ring-level">
                                     {member.level}
                                 </span>
                             )}
@@ -331,6 +356,25 @@ export default function AppShell({
                     ) : null}
 
                     <div className="topbar-actions">
+                        {/* Light or dark. First in the group and on
+                            every page, because it is the one control
+                            here that someone reaches for without having
+                            come looking for it. */}
+                        <ThemeToggle />
+
+                        {/* The sidebar is hidden below 48rem, so this
+                            is the only route to the account form on a
+                            phone. */}
+                        <button
+                            className="btn btn-ghost btn-icon"
+                            type="button"
+                            onClick={() => setShowAccount(true)}
+                            aria-label="Your account"
+                            title="Your account"
+                        >
+                            <UserCog />
+                        </button>
+
                         {onSwitchProfile && (
                             <button
                                 className="btn btn-ghost btn-icon"
@@ -385,6 +429,10 @@ export default function AppShell({
                     );
                 })}
             </nav>
+
+            {showAccount && (
+                <AccountForm onClose={() => setShowAccount(false)} />
+            )}
         </div>
     );
 }

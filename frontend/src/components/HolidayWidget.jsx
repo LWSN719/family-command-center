@@ -15,7 +15,7 @@ export default function HolidayWidget({ refreshKey }) {
                 const data = await getUpcomingHolidays(5);
                 setHolidays(data.holidays);
             } catch {
-                setError("Unable to load holidays.");
+                setError("Couldn't load holidays.");
             } finally {
                 setLoading(false);
             }

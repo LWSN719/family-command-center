@@ -1,9 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import * as authService from "../services/authService";
+import { AuthContext } from "./useAuth";
 import { STAGE } from "./authStage";
-
-const AuthContext = createContext(null);
 
 /*
  * Sign-in has two stages, and this context tracks both.
@@ -18,7 +17,8 @@ const AuthContext = createContext(null);
  * different times. Switching profiles drops the profile token and keeps the
  * household session; signing out drops both.
  *
- * STAGE itself lives in ./authStage so this file exports only components.
+ * STAGE lives in ./authStage and AuthContext/useAuth in ./useAuth, so this
+ * file exports only components and Fast Refresh keeps the state on edit.
  */
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
@@ -184,6 +184,25 @@ export const AuthProvider = ({ children }) => {
         return data;
     };
 
+    /**
+     * Change the active profile's own details.
+     *
+     * PATCH /api/auth/me/ acts on request.user and takes no id, so this
+     * cannot be aimed at anyone else. UserSerializer keeps username,
+     * role, household and both XP figures read-only, so it cannot
+     * escalate a role or invent XP either -- the worst a malicious body
+     * achieves is changing the caller's own name.
+     *
+     * The response is the refreshed profile, so storing it here updates
+     * the sidebar, the roster and every other reader at once. No new
+     * sign-in, and neither credential is touched.
+     */
+    const updateAccount = async (changes) => {
+        const data = await authService.updateCurrentUser(changes);
+        setUser(data);
+        return data;
+    };
+
     const stage = user
         ? STAGE.ACTIVE
         : hasHouseholdSession
@@ -207,6 +226,7 @@ export const AuthProvider = ({ children }) => {
                 switchProfile,
                 logout,
                 refreshUser,
+                updateAccount,
                 // True only with a profile unlocked. Household access alone
                 // is not "authenticated" anywhere in the app.
                 isAuthenticated: !!user,
@@ -216,5 +236,3 @@ export const AuthProvider = ({ children }) => {
         </AuthContext.Provider>
     );
 };
-
-export const useAuth = () => useContext(AuthContext);

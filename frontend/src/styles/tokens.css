@@ -29,142 +29,199 @@
   --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 
-  /* ---------- Palette: sand (warm neutrals) --------------------------- */
-  --color-sand-50: #faf8f4;
-  --color-sand-100: #f5f2ec;
-  --color-sand-200: #ece7de;
-  --color-sand-300: #e0d9cc;
-  --color-sand-400: #c9c0af;
-  --color-sand-500: #a39a89;
-  --color-sand-600: #7d766a;
-  --color-sand-700: #5e5950;
-  --color-sand-800: #3f3c36;
-  --color-sand-900: #2a2824;
-  --color-sand-950: #1c1b18;
+  /* ---------- Palette: ash (neutral gray) ----------------------------- */
+  /* The spine of both themes. Truly neutral -- no warmth, and above all no
+     blue, because a blue-black dark mode reads as "navy app" rather than
+     as the room the screen is sitting in. */
+  --color-ash-50: #fafafa;
+  --color-ash-100: #f4f5f6;
+  --color-ash-200: #e8eaec;
+  --color-ash-300: #d8dbde;
+  --color-ash-400: #b3b8bd;
+  --color-ash-500: #8a9097;
+  --color-ash-600: #676d73;
+  --color-ash-700: #4d5257;
+  --color-ash-800: #35383c;
+  --color-ash-900: #232528;
+  --color-ash-950: #161719;
 
-  /* ---------- Palette: pine (brand, missions) ------------------------- */
-  --color-pine-50: #eff6f2;
-  --color-pine-100: #dcebe3;
-  --color-pine-200: #b9d6c8;
-  --color-pine-300: #8dbba6;
-  --color-pine-400: #5e9a83;
-  --color-pine-500: #3e7d67;
-  --color-pine-600: #2e6753;
-  --color-pine-700: #245444;
-  --color-pine-800: #1c4437;
-  --color-pine-900: #16372d;
-  --color-pine-950: #0e2620;
+  /* ---------- Palette: pine (brand, primary actions) ------------------ */
+  --color-pine-50: #f0f7f3;
+  --color-pine-100: #d9ece2;
+  --color-pine-200: #b2d8c6;
+  --color-pine-300: #83bda4;
+  --color-pine-400: #559c82;
+  --color-pine-500: #3a8067;
+  --color-pine-600: #2d6853;
+  --color-pine-700: #255445;
+  --color-pine-800: #1e4438;
+  --color-pine-900: #18372e;
+  --color-pine-950: #0f2620;
 
-  /* ---------- Palette: marigold (XP, rewards, achievements) ----------- */
-  --color-marigold-50: #fef7e8;
-  --color-marigold-100: #fcebc6;
-  --color-marigold-200: #f8d68c;
-  --color-marigold-300: #f2bd52;
-  --color-marigold-400: #eaa42a;
-  --color-marigold-500: #d68a12;
-  --color-marigold-600: #b26d0c;
-  --color-marigold-700: #8d550f;
-  --color-marigold-800: #704413;
-  --color-marigold-900: #5c3913;
+  /* ---------- Palette: amber (missions, XP, rewards) ------------------ */
+  /* Warm, not acid. The 200/300 steps are what a light-mode widget is
+     filled with; 400 is the only step strong enough to sit under dark ink. */
+  --color-amber-50: #fff9ed;
+  --color-amber-100: #fdeed3;
+  --color-amber-200: #fadda6;
+  --color-amber-300: #f4c46f;
+  --color-amber-400: #eaa83e;
+  --color-amber-500: #d58e1b;
+  --color-amber-600: #b37213;
+  --color-amber-700: #8d5914;
+  --color-amber-800: #714717;
+  --color-amber-900: #5d3b18;
 
-  /* ---------- Palette: clay (announcements, alerts) ------------------- */
-  --color-clay-50: #fdf2ee;
-  --color-clay-100: #fadfd5;
-  --color-clay-200: #f3bda9;
-  --color-clay-300: #e99678;
-  --color-clay-400: #dc7350;
-  --color-clay-500: #c9582f;
-  --color-clay-600: #aa4423;
-  --color-clay-700: #883720;
-  --color-clay-800: #6d2f1f;
-  --color-clay-900: #59291c;
+  /* ---------- Palette: clay (notice board, alerts) -------------------- */
+  --color-clay-50: #fdf3f0;
+  --color-clay-100: #fae0d8;
+  --color-clay-200: #f3c0ae;
+  --color-clay-300: #e99b80;
+  --color-clay-400: #db7756;
+  --color-clay-500: #c75c35;
+  --color-clay-600: #a84828;
+  --color-clay-700: #873a23;
+  --color-clay-800: #6c3121;
+  --color-clay-900: #582b1e;
 
-  /* ---------- Palette: lake (calendar, info) -------------------------- */
-  --color-lake-50: #eef5f8;
-  --color-lake-100: #d7e8ef;
-  --color-lake-200: #b0d0de;
-  --color-lake-300: #80b1c8;
-  --color-lake-400: #5191ae;
-  --color-lake-500: #367593;
-  --color-lake-600: #2b5f79;
-  --color-lake-700: #264e63;
-  --color-lake-800: #234153;
-  --color-lake-900: #203746;
+  /* ---------- Palette: sky (weather, information) --------------------- */
+  /* Pastel at the top of the ramp: a weather tile should feel like light
+     through a window, not like a link. */
+  --color-sky-50: #f1f7fc;
+  --color-sky-100: #dcebf7;
+  --color-sky-200: #bcd8ef;
+  --color-sky-300: #93bde0;
+  --color-sky-400: #6a9ecb;
+  --color-sky-500: #4c81b2;
+  --color-sky-600: #3b6994;
+  --color-sky-700: #335777;
+  --color-sky-800: #2d4862;
+  --color-sky-900: #293e53;
 
-  /* ---------- Palette: olive (meals, lists) --------------------------- */
-  --color-olive-50: #f4f6ea;
-  --color-olive-100: #e6ebcd;
-  --color-olive-200: #ced89f;
-  --color-olive-300: #b0c06c;
-  --color-olive-400: #92a545;
-  --color-olive-500: #76892f;
-  --color-olive-600: #5c6c25;
-  --color-olive-700: #475321;
-  --color-olive-800: #3a431f;
-  --color-olive-900: #31391e;
+  /* ---------- Palette: sage (meals, shopping) ------------------------- */
+  /* Softer and yellower than pine, so the brand green and the "household
+     supplies" green never read as the same thing. */
+  --color-sage-50: #f3f7f0;
+  --color-sage-100: #e2eeda;
+  --color-sage-200: #c4dbb7;
+  --color-sage-300: #9fc18c;
+  --color-sage-400: #7ba463;
+  --color-sage-500: #608948;
+  --color-sage-600: #4b6e38;
+  --color-sage-700: #3d582f;
+  --color-sage-800: #334729;
+  --color-sage-900: #2b3b24;
+
+  /* ---------- Palette: lilac (calendar, achievements) ----------------- */
+  /* Muted, never neon. Lavender is the one hue here with no competing job,
+     which is why time and accomplishments get it. */
+  --color-lilac-50: #f6f4fb;
+  --color-lilac-100: #ebe7f6;
+  --color-lilac-200: #d8d0ec;
+  --color-lilac-300: #bdaedd;
+  --color-lilac-400: #9f8bcb;
+  --color-lilac-500: #856cb5;
+  --color-lilac-600: #6e569a;
+  --color-lilac-700: #5c487e;
+  --color-lilac-800: #4c3c67;
+  --color-lilac-900: #403355;
 
   /* ---------- Semantic colors (light, dark) --------------------------- */
-  /* Page and containers */
-  --color-canvas: light-dark(var(--color-sand-100), #07090d);
-  /* The base that tone tints are mixed into. One lever for a theme. */
-  --color-tint-base: #121820;
-  --color-surface: light-dark(#ffffff, #0f141b);
-  --color-sunken: light-dark(var(--color-sand-50), #0a0e13);
-  --color-raised: light-dark(#ffffff, #161d26);
-  --color-line: light-dark(#e3ddd2, #1d242e);
-  --color-line-strong: light-dark(#cec6b7, #2f3a47);
+  /* LIGHT  soft neutral gray page, clean white cards.
+     DARK   neutral charcoal page, graphite cards lifted off it.
+     Both are gray all the way down; the color in this app comes from the
+     widgets, never from the paper they sit on. */
+
+  --color-canvas: light-dark(#f2f3f5, #161719);
+  /* The base that tone tints are mixed into -- one lever for a whole theme. */
+  --color-tint-base: #212326;
+  --color-surface: light-dark(#ffffff, #212326);
+  --color-sunken: light-dark(var(--color-ash-100), #1b1c1e);
+  --color-raised: light-dark(#ffffff, #292b2e);
+  --color-line: light-dark(#e6e8ea, #323539);
+  --color-line-strong: light-dark(#d2d6da, #434750);
 
   /* Neutral fills reused by chips, meters, skeletons and inert states, and
      the recessed track behind segmented controls and board columns. */
-  --color-neutral-soft: light-dark(var(--color-sand-200), #1b2029);
-  --color-neutral-line: light-dark(var(--color-sand-300), #2b3542);
-  --color-track: light-dark(var(--color-sand-200), #080b10);
+  --color-neutral-soft: light-dark(var(--color-ash-200), #2c2e32);
+  --color-neutral-line: light-dark(var(--color-ash-300), #3a3d42);
+  --color-track: light-dark(var(--color-ash-200), #1a1b1d);
 
-  /* Text. "ink" is a pine-tinted near-black, warmer than pure gray. */
-  --color-ink: light-dark(#1c2321, #f1f5f9);
-  --color-ink-muted: light-dark(#565e5a, #97a3b4);
-  --color-ink-subtle: light-dark(#676e6a, #6f7d8f);
-  --color-ink-inverse: light-dark(#ffffff, #0d1117);
+  /* Text. Near-black rather than black, and a genuinely neutral gray for
+     the muted steps -- both themes are tested at 4.5:1 on their surface. */
+  --color-ink: light-dark(#1a1c1e, #f2f3f5);
+  --color-ink-muted: light-dark(#53585d, #a7adb5);
+  /* Subtle still has to be READ. These clear 4.5:1 not only on the page
+     and on a white card but on every tinted tile as well -- the tint is
+     what pushed the old pair under, since a label on lilac-100 has less
+     to work with than the same label on white. */
+  --color-ink-subtle: light-dark(#5c6166, #a0a6ae);
+  --color-ink-inverse: light-dark(#ffffff, #161719);
 
   /* Actions and focus */
-  --color-primary: light-dark(var(--color-pine-700), #2f9e78);
-  --color-primary-hover: light-dark(var(--color-pine-800), #3fb88d);
-  --color-on-primary: #ffffff;
+  --color-primary: light-dark(var(--color-pine-700), var(--color-pine-400));
+  --color-primary-hover: light-dark(var(--color-pine-800), var(--color-pine-300));
+  --color-on-primary: light-dark(#ffffff, var(--color-pine-950));
   --color-link: light-dark(var(--color-pine-700), var(--color-pine-300));
-  --color-focus: light-dark(var(--color-lake-500), var(--color-lake-300));
+  --color-focus: light-dark(var(--color-sky-500), var(--color-sky-300));
   --color-danger: light-dark(var(--color-clay-600), var(--color-clay-400));
 
-  /* Sidebar: the "command panel". Deep pine in both themes. */
-  --color-sidebar: light-dark(var(--color-pine-950), #04060a);
-  --color-sidebar-ink: #e4e9f0;
-  --color-sidebar-muted: #9fadbf;
-  --color-sidebar-line: rgb(255 255 255 / 0.07);
-  --color-sidebar-hover: rgb(255 255 255 / 0.06);
-  --color-sidebar-active: rgb(255 255 255 / 0.11);
-  --color-sidebar-indicator: var(--color-marigold-400);
+  /* Sidebar. Neutral in both themes, a shade off the canvas rather than a
+     slab of brand color: in a light theme a dark green rail is the first
+     thing the eye lands on, and it should be the household's day instead. */
+  --color-sidebar: light-dark(#ffffff, #1b1c1e);
+  --color-sidebar-ink: light-dark(#1a1c1e, #f2f3f5);
+  --color-sidebar-muted: light-dark(#5c6166, #a0a6ae);
+  --color-sidebar-line: light-dark(#e6e8ea, #2b2d30);
+  --color-sidebar-hover: light-dark(rgb(26 28 30 / 0.045), rgb(255 255 255 / 0.05));
+  --color-sidebar-active: light-dark(var(--color-pine-50), rgb(255 255 255 / 0.09));
+  --color-sidebar-indicator: var(--color-primary);
 
-  /* Feature colors: change a feature's identity here, in one place. */
-  --color-missions: var(--color-pine-600);
-  --color-rewards: var(--color-marigold-500);
-  --color-calendar: var(--color-lake-500);
-  --color-board: var(--color-clay-500);
-  --color-meals: var(--color-olive-500);
-  --color-lists: var(--color-lake-400);
+  /* The signed-out brand panel, and the profile picker behind it. These
+     are the two screens with no app chrome around them, so they carry
+     the brand themselves rather than borrowing the sidebar's colors --
+     which are now neutral. Deep pine in light, graphite in dark: a
+     premium split screen either way, legible either way. */
+  --color-brand-panel: light-dark(var(--color-pine-800), #121314);
+  --color-brand-panel-ink: light-dark(#ffffff, #f2f3f5);
+  --color-brand-panel-muted: light-dark(rgb(255 255 255 / 0.72), #9aa0a7);
+  --color-brand-panel-line: light-dark(rgb(255 255 255 / 0.12), #2b2d30);
+  --color-brand-panel-hover: light-dark(rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.06));
 
-  /* XP is the app's currency and gets ONE color, used nowhere else.
-     That single rule is what makes the economy legible at a glance:
-     if it is gold, it is experience or it costs experience. */
-  --color-xp: var(--color-marigold-300);
-  --color-xp-dim: light-dark(var(--color-marigold-600), var(--color-marigold-700));
-  --color-xp-ink: #2a1c04;
+  /* Feature colors: change a feature's identity here, in one place.
+     The pairing is the point -- two features that are done together share
+     a hue, so the household learns the palette without being taught it. */
+  --color-missions: light-dark(var(--color-amber-500), var(--color-amber-400));
+  --color-rewards: light-dark(var(--color-amber-500), var(--color-amber-400));
+  --color-calendar: light-dark(var(--color-lilac-500), var(--color-lilac-400));
+  --color-achievements: light-dark(var(--color-lilac-500), var(--color-lilac-400));
+  --color-board: light-dark(var(--color-clay-500), var(--color-clay-400));
+  --color-meals: light-dark(var(--color-sage-500), var(--color-sage-400));
+  --color-lists: light-dark(var(--color-sage-500), var(--color-sage-400));
+  --color-weather: light-dark(var(--color-sky-500), var(--color-sky-400));
+
+  /* XP is the app's currency. It lives inside the amber family with
+     missions and rewards -- earning, spending and the work that earns it
+     are one economy -- but it is the most saturated step of it, so a coin
+     still reads as a coin next to a mission tile. */
+  --color-xp: var(--color-amber-400);
+
+  /* XP written as TEXT, which is a different problem from XP as a fill.
+     Gold on a gold coin is the brand; gold on a white card is 2:1 and
+     unreadable, and the light theme put a lot of white cards behind
+     numbers that used to sit on near-black. So a fill keeps --color-xp
+     and text takes this, which is darkened in light and lightened in
+     dark to clear 4.5:1 on its own theme's surface. */
+  --color-xp-text: light-dark(var(--color-amber-700), var(--color-amber-300));
+  --color-xp-ink: #3a2708;
 
   /* Achievement tiers */
   --color-bronze: #a5673d;
-  --color-bronze-soft: light-dark(#f4e5d9, #2c221b);
+  --color-bronze-soft: light-dark(#f6e8dd, #2f2620);
   --color-silver: #7c878d;
-  --color-silver-soft: light-dark(#e9edef, #222829);
-  --color-gold: var(--color-marigold-500);
-  --color-gold-soft: light-dark(var(--color-marigold-100), #2e2612);
+  --color-silver-soft: light-dark(#eceff1, #282b2d);
+  --color-gold: var(--color-amber-500);
+  --color-gold-soft: light-dark(var(--color-amber-100), #332a16);
 
   /* ---------- Radii --------------------------------------------------- */
   /* Kept deliberately tight. Only avatars and the XP coin are round. */
@@ -218,7 +275,7 @@
 }
 
 /* Touch screens (tablets, a wall-mounted display) get bigger targets and
-   a step up in type: this is read standing up, from a metre away. */
+   a step up in type: this is read standing up, from across the room. */
 @media (pointer: coarse) {
   :root {
     --control-height: 2.75rem;
@@ -227,7 +284,7 @@
   .mission-title { font-size: 1rem; }
   .mission-check { width: 2.125rem; height: 2.125rem; }
   .btn { font-size: 0.875rem; padding-inline: 1rem; }
-  .status-figure-value { font-size: 2rem; }
+  .tile-figure-value { font-size: 2rem; }
 }
 
 /* =========================================================================
@@ -248,10 +305,10 @@
 @layer base {
   :root,
   .tone-neutral {
-    --tone-solid: light-dark(var(--color-sand-800), var(--color-sand-300));
-    --tone-on: light-dark(#ffffff, var(--color-sand-950));
+    --tone-solid: light-dark(var(--color-ash-700), var(--color-ash-300));
+    --tone-on: light-dark(#ffffff, var(--color-ash-950));
     --tone-soft: var(--color-neutral-soft);
-    --tone-ink: light-dark(var(--color-sand-800), var(--color-sand-200));
+    --tone-ink: light-dark(var(--color-ash-800), var(--color-ash-200));
     --tone-line: var(--color-neutral-line);
   }
 }
@@ -259,61 +316,99 @@
 @layer components {
   .tone-neutral,
   .tone-activity {
-    --tone-solid: light-dark(var(--color-sand-800), var(--color-sand-300));
-    --tone-on: light-dark(#ffffff, var(--color-sand-950));
+    --tone-solid: light-dark(var(--color-ash-700), var(--color-ash-300));
+    --tone-on: light-dark(#ffffff, var(--color-ash-950));
     --tone-soft: var(--color-neutral-soft);
-    --tone-ink: light-dark(var(--color-sand-800), var(--color-sand-200));
+    --tone-ink: light-dark(var(--color-ash-800), var(--color-ash-200));
     --tone-line: var(--color-neutral-line);
   }
 
+  /* Brand green. Primary actions and "it worked" -- NOT a feature color,
+     which is why meals and shopping use sage instead. */
   .tone-pine,
-  .tone-missions,
   .tone-success {
-    --tone-solid: light-dark(var(--color-pine-700), var(--color-pine-400));
+    --tone-solid: light-dark(var(--color-pine-600), var(--color-pine-400));
     --tone-on: light-dark(#ffffff, var(--color-pine-950));
-    --tone-soft: light-dark(var(--color-pine-100), color-mix(in oklab, var(--color-pine-500) 22%, var(--color-tint-base)));
+    --tone-soft: light-dark(var(--color-pine-50), color-mix(in oklab, var(--color-pine-400) 18%, var(--color-tint-base)));
     --tone-ink: light-dark(var(--color-pine-800), var(--color-pine-200));
-    --tone-line: light-dark(var(--color-pine-200), var(--color-pine-800));
+    --tone-line: light-dark(var(--color-pine-200), color-mix(in oklab, var(--color-pine-400) 30%, var(--color-tint-base)));
   }
 
-  .tone-marigold,
+  /* Warm amber: the economy. Work, what it earns, what it buys. */
+  .tone-amber,
+  .tone-missions,
   .tone-rewards,
-  .tone-achievements,
+  .tone-xp,
   .tone-warning {
-    --tone-solid: var(--color-marigold-400);
+    --tone-solid: light-dark(var(--color-amber-500), var(--color-amber-400));
     --tone-on: #3a2708;
-    --tone-soft: light-dark(var(--color-marigold-100), color-mix(in oklab, var(--color-marigold-500) 20%, var(--color-tint-base)));
-    --tone-ink: light-dark(var(--color-marigold-800), var(--color-marigold-200));
-    --tone-line: light-dark(var(--color-marigold-200), var(--color-marigold-800));
+    --tone-soft: light-dark(var(--color-amber-100), color-mix(in oklab, var(--color-amber-400) 17%, var(--color-tint-base)));
+    --tone-ink: light-dark(var(--color-amber-800), var(--color-amber-200));
+    --tone-line: light-dark(var(--color-amber-200), color-mix(in oklab, var(--color-amber-400) 28%, var(--color-tint-base)));
   }
 
+  /* Clay: the notice board, and anything that has gone wrong. */
   .tone-clay,
   .tone-board,
   .tone-danger {
     --tone-solid: light-dark(var(--color-clay-600), var(--color-clay-400));
     --tone-on: light-dark(#ffffff, #2a120b);
-    --tone-soft: light-dark(var(--color-clay-100), color-mix(in oklab, var(--color-clay-500) 22%, var(--color-tint-base)));
+    --tone-soft: light-dark(var(--color-clay-50), color-mix(in oklab, var(--color-clay-400) 18%, var(--color-tint-base)));
     --tone-ink: light-dark(var(--color-clay-700), var(--color-clay-200));
-    --tone-line: light-dark(var(--color-clay-200), var(--color-clay-800));
+    --tone-line: light-dark(var(--color-clay-200), color-mix(in oklab, var(--color-clay-400) 30%, var(--color-tint-base)));
   }
 
-  .tone-lake,
-  .tone-calendar,
-  .tone-lists,
+  /* Pastel blue: the weather, and plain information. */
+  .tone-sky,
+  .tone-weather,
   .tone-info {
-    --tone-solid: light-dark(var(--color-lake-600), var(--color-lake-400));
-    --tone-on: light-dark(#ffffff, #0d1a21);
-    --tone-soft: light-dark(var(--color-lake-100), color-mix(in oklab, var(--color-lake-500) 22%, var(--color-tint-base)));
-    --tone-ink: light-dark(var(--color-lake-700), var(--color-lake-200));
-    --tone-line: light-dark(var(--color-lake-200), var(--color-lake-800));
+    --tone-solid: light-dark(var(--color-sky-600), var(--color-sky-400));
+    --tone-on: light-dark(#ffffff, #0f1c27);
+    --tone-soft: light-dark(var(--color-sky-100), color-mix(in oklab, var(--color-sky-400) 18%, var(--color-tint-base)));
+    --tone-ink: light-dark(var(--color-sky-700), var(--color-sky-200));
+    --tone-line: light-dark(var(--color-sky-200), color-mix(in oklab, var(--color-sky-400) 30%, var(--color-tint-base)));
   }
 
-  .tone-olive,
-  .tone-meals {
-    --tone-solid: light-dark(var(--color-olive-600), var(--color-olive-400));
-    --tone-on: light-dark(#ffffff, #171b0c);
-    --tone-soft: light-dark(var(--color-olive-100), color-mix(in oklab, var(--color-olive-500) 22%, var(--color-tint-base)));
-    --tone-ink: light-dark(var(--color-olive-700), var(--color-olive-200));
-    --tone-line: light-dark(var(--color-olive-200), var(--color-olive-800));
+  /* Soft green: what the household eats and what it has to buy. */
+  .tone-sage,
+  .tone-meals,
+  .tone-lists {
+    --tone-solid: light-dark(var(--color-sage-600), var(--color-sage-400));
+    --tone-on: light-dark(#ffffff, #1a2213);
+    --tone-soft: light-dark(var(--color-sage-100), color-mix(in oklab, var(--color-sage-400) 18%, var(--color-tint-base)));
+    --tone-ink: light-dark(var(--color-sage-700), var(--color-sage-200));
+    --tone-line: light-dark(var(--color-sage-200), color-mix(in oklab, var(--color-sage-400) 30%, var(--color-tint-base)));
+  }
+
+  /* Muted lavender: time, and what the household has achieved in it. */
+  .tone-lilac,
+  .tone-calendar,
+  .tone-achievements {
+    --tone-solid: light-dark(var(--color-lilac-500), var(--color-lilac-400));
+    --tone-on: light-dark(#ffffff, #1d1829);
+    --tone-soft: light-dark(var(--color-lilac-100), color-mix(in oklab, var(--color-lilac-400) 18%, var(--color-tint-base)));
+    --tone-ink: light-dark(var(--color-lilac-700), var(--color-lilac-200));
+    --tone-line: light-dark(var(--color-lilac-200), color-mix(in oklab, var(--color-lilac-400) 30%, var(--color-tint-base)));
+  }
+
+  /* Kept so older markup and the wall display keep working; both now point
+     at the feature that owns the hue. */
+  .tone-lake { --tone-solid: light-dark(var(--color-sky-600), var(--color-sky-400));
+    --tone-on: light-dark(#ffffff, #0f1c27);
+    --tone-soft: light-dark(var(--color-sky-100), color-mix(in oklab, var(--color-sky-400) 18%, var(--color-tint-base)));
+    --tone-ink: light-dark(var(--color-sky-700), var(--color-sky-200));
+    --tone-line: light-dark(var(--color-sky-200), color-mix(in oklab, var(--color-sky-400) 30%, var(--color-tint-base)));
+  }
+  .tone-olive { --tone-solid: light-dark(var(--color-sage-600), var(--color-sage-400));
+    --tone-on: light-dark(#ffffff, #1a2213);
+    --tone-soft: light-dark(var(--color-sage-100), color-mix(in oklab, var(--color-sage-400) 18%, var(--color-tint-base)));
+    --tone-ink: light-dark(var(--color-sage-700), var(--color-sage-200));
+    --tone-line: light-dark(var(--color-sage-200), color-mix(in oklab, var(--color-sage-400) 30%, var(--color-tint-base)));
+  }
+  .tone-marigold { --tone-solid: light-dark(var(--color-amber-500), var(--color-amber-400));
+    --tone-on: #3a2708;
+    --tone-soft: light-dark(var(--color-amber-100), color-mix(in oklab, var(--color-amber-400) 17%, var(--color-tint-base)));
+    --tone-ink: light-dark(var(--color-amber-800), var(--color-amber-200));
+    --tone-line: light-dark(var(--color-amber-200), color-mix(in oklab, var(--color-amber-400) 28%, var(--color-tint-base)));
   }
 }
