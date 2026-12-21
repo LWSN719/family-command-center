@@ -4,7 +4,7 @@ export const TOKEN_KEY = "token";
 export const HOUSEHOLD_SESSION_KEY = "household_session";
 
 const api = axios.create({
-    baseURL: "/api/",
+    baseURL: import.meta.env.VITE_API_BASE_URL || "/api/",
     headers: {
         "Content-Type": "application/json",
     },
