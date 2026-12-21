@@ -26,6 +26,15 @@ class EventViewSet(ParentWritesViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+
+        # The date window is what the month grid asks to SEE. Narrowing a
+        # detail route by it as well would 404 an edit of any event
+        # outside the current view -- next month's dentist appointment,
+        # for instance. Household scoping is already applied above and is
+        # not affected by this.
+        if not self.applying_list_only_filters:
+            return queryset
+
         params = self.request.query_params
         zone = household_zone(self.request.user.household)
 

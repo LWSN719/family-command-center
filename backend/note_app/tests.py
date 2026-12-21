@@ -1,3 +1,5 @@
+import datetime as dt
+
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -143,3 +145,73 @@ class NoteTests(NoteBase):
         self.client.force_authenticate(self.parent)
         data = self.client.get(reverse("note-list")).data
         self.assertEqual([n["title"] for n in data["results"]], ["Ours"])
+
+
+class DetailRouteIsNotFilteredTests(NoteBase):
+    """A detail route must not inherit the board's "hide expired" filter.
+
+    get_object() reads get_queryset(), so while the filter was applied
+    unconditionally an announcement 404'd on update and destroy the
+    moment it expired -- the one notice a parent most wants to take down
+    was the one they could not. The filter decides what the board shows;
+    household scoping is the security rule and is applied before it.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.expired = self.make_note(
+            title="Last week's bake sale",
+            expires_at=timezone.now() - dt.timedelta(days=1),
+        )
+
+    def test_retrieve_an_expired_notice(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.get(
+            reverse("note-detail", args=[self.expired.pk])
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["is_expired"])
+
+    def test_update_an_expired_notice(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.patch(
+            reverse("note-detail", args=[self.expired.pk]),
+            {"expires_at": None},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.expired.refresh_from_db()
+        self.assertIsNone(self.expired.expires_at)
+
+    def test_take_down_an_expired_notice(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.delete(
+            reverse("note-detail", args=[self.expired.pk])
+        )
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Note.objects.filter(pk=self.expired.pk).exists())
+
+    def test_the_board_still_hides_expired_notices_by_default(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.get(reverse("note-list"))
+        ids = [entry["id"] for entry in response.data["results"]]
+        self.assertNotIn(self.expired.pk, ids)
+
+    def test_another_households_expired_notice_is_still_invisible(self):
+        theirs = Note.objects.create(
+            household=self.other,
+            title="Not yours",
+            expires_at=timezone.now() - dt.timedelta(days=1),
+        )
+        self.client.force_authenticate(self.parent)
+        self.assertEqual(
+            self.client.get(reverse("note-detail", args=[theirs.pk])).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_a_child_still_cannot_take_down_an_expired_notice(self):
+        self.client.force_authenticate(self.child)
+        response = self.client.delete(
+            reverse("note-detail", args=[self.expired.pk])
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

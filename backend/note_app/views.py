@@ -18,6 +18,15 @@ class NoteViewSet(ParentWritesViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+
+        # Both filters below decide what the BOARD shows. Narrowing a
+        # detail route by them too meant a parent could not take down a
+        # notice the moment it expired -- the DELETE 404'd, because the
+        # default queryset had already dropped it. Household scoping is
+        # already applied above and is not affected by this.
+        if not self.applying_list_only_filters:
+            return queryset
+
         params = self.request.query_params
 
         # Expired announcements drop off the board by default, but are still

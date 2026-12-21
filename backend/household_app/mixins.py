@@ -28,6 +28,38 @@ class HouseholdScopedViewSet(viewsets.ModelViewSet):
             return queryset.none()
         return queryset.filter(**{f"{self.household_field}_id": household_id})
 
+    @property
+    def applying_list_only_filters(self):
+        """True only for the list route, where query parameters apply.
+
+        **Never put this above a filter that decides WHO may see a row.**
+        It belongs above presentation filters only -- the ones that
+        answer "which records does this screen want". The contrast to
+        keep in mind is `MissionViewSet.get_queryset`, where a child is
+        narrowed to their own missions: that filter is a security rule
+        and must run on EVERY route, detail included, so this property
+        must never be placed above it. The name says list-only filters
+        because that is the whole precondition for using it.
+
+        A query parameter narrows WHICH RECORDS TO SHOW: a week of meals,
+        a month of events, a board without its expired notices. Applying
+        that same narrowing on a detail route is a different thing
+        entirely, because get_object() reads this queryset too -- a
+        record outside the current view then 404s on retrieve, update and
+        destroy. A parent editing next month's dentist appointment, or
+        taking down a notice that has just expired, hit exactly that.
+
+        Household scoping is NOT conditional and never passes through
+        here: it is applied in get_queryset above, before any subclass
+        sees the queryset, so a record in another household still 404s on
+        every route. This governs presentation filters only.
+
+        `action` is None outside a router (schema generation), which
+        falls through to "do not narrow" -- the safe side, since the
+        household filter has already been applied.
+        """
+        return getattr(self, "action", None) == "list"
+
     def perform_create(self, serializer):
         """Bind the new record to the caller's household.
 

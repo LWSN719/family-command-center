@@ -4,18 +4,37 @@ from rest_framework import status as s
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from user_app.serializers import MemberSerializer
 
 from .models import Household
-from .permissions import IsSelfOrParent, household_of, is_parent
+from .permissions import (
+    IsSelfOrParent,
+    household_of,
+    is_parent,
+    would_leave_household_without_a_parent,
+)
 from .serializers import (
     CreateProfileSerializer,
     HouseholdSerializer,
     JoinHouseholdSerializer,
 )
+
+
+class HouseholdStateConflict(APIException):
+    """409: the request is well formed but the household's state says no.
+
+    The same body shape as every other error here -- raise it with
+    {"detail": ..., "code": ...} -- but usable from perform_update and
+    perform_destroy, which have no way to return a Response.
+    """
+
+    status_code = s.HTTP_409_CONFLICT
+    default_detail = "That change is not allowed in this household."
+    default_code = "household_state_conflict"
 
 
 def _with_member_count(queryset):
@@ -339,19 +358,61 @@ class MemberViewSet(viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
-        # Only a parent may change someone's role, and nobody may change
-        # their own -- a child must not be able to promote themselves.
-        if "role" in serializer.validated_data:
-            target = serializer.instance
-            actor = self.request.user
-            if not is_parent(actor) or target.pk == actor.pk:
-                from rest_framework.exceptions import PermissionDenied
+        """Most fields here are a member editing themselves. Role is not.
 
-                raise PermissionDenied("Only a parent can change another member's role.")
+        A household can have any number of parents -- two adults sharing
+        one is the ordinary case -- so promotion is a real operation and
+        not an edge case. What it must never become is a way up: the
+        checks below are the whole of the escalation defence, and the
+        frontend only mirrors them.
+        """
+        if "role" in serializer.validated_data:
+            self._guard_role_change(
+                serializer.instance, serializer.validated_data["role"]
+            )
         serializer.save()
 
+    def _guard_role_change(self, target, new_role):
+        actor = self.request.user
+
+        # Scoping has already happened: get_queryset() limits this viewset
+        # to the caller's own household, so a member of another household
+        # 404s before reaching here. This is about who, inside one
+        # household, may change whom.
+        if not is_parent(actor):
+            raise PermissionDenied(
+                {
+                    "detail": "Only a parent can change a member's role.",
+                    "code": "parent_role_required",
+                }
+            )
+
+        # The rule that makes the rest hold: nobody edits their own role,
+        # parent or child. A child promoting themselves is the obvious
+        # attack; a parent demoting themselves is how a household would
+        # lose its last parent.
+        if target.pk == actor.pk:
+            raise PermissionDenied(
+                {
+                    "detail": "You cannot change your own role.",
+                    "code": "self_role_change_forbidden",
+                }
+            )
+
+        if target.role == new_role:
+            return
+
+        if would_leave_household_without_a_parent(target, new_role):
+            raise HouseholdStateConflict(
+                {
+                    "detail": "This is the household's only parent. Promote "
+                    "someone else first.",
+                    "code": "last_parent_required",
+                }
+            )
+
     def perform_destroy(self, instance):
-        from rest_framework.exceptions import PermissionDenied, ValidationError
+        from rest_framework.exceptions import ValidationError
 
         actor = self.request.user
         if not is_parent(actor):
@@ -361,6 +422,16 @@ class MemberViewSet(viewsets.ModelViewSet):
                 {
                     "detail": "You cannot remove yourself from the household.",
                     "code": "cannot_remove_self",
+                }
+            )
+        # Removing the last parent empties the household of parents just as
+        # surely as demoting them would, so it is refused the same way.
+        if would_leave_household_without_a_parent(instance, "child"):
+            raise HouseholdStateConflict(
+                {
+                    "detail": "This is the household's only parent. Promote "
+                    "someone else first.",
+                    "code": "last_parent_required",
                 }
             )
         # Removing a member detaches them; the account and its history stay.

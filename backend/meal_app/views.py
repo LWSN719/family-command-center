@@ -18,6 +18,13 @@ class MealViewSet(ParentWritesViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+
+        # ?week= chooses which seven days to SHOW. A detail route must not
+        # be narrowed by it, or editing a meal planned for next week
+        # 404s. Household scoping is already applied above.
+        if not self.applying_list_only_filters:
+            return queryset
+
         params = self.request.query_params
         zone = household_zone(self.request.user.household)
 

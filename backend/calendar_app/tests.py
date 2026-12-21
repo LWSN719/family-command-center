@@ -267,3 +267,85 @@ class EventRangeTests(CalendarBase):
             reverse("event-list"), {"start": "2027-01-03", "end": "2027-01-03"}
         ).data
         self.assertEqual([e["title"] for e in data["results"]], ["Late night"])
+
+
+class DetailRouteIsNotWindowedTests(CalendarBase):
+    """A detail route must not inherit the list route's date window.
+
+    get_object() reads get_queryset(), so when the window was applied
+    unconditionally every event outside the current week 404'd on
+    retrieve, update and destroy -- a parent could see next month's
+    appointment on the month grid and then not edit it. The window is a
+    presentation filter; household scoping is the security one and is
+    applied before any of this.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.far_off = self.make_event(
+            title="Dentist, next month",
+            starts_at=timezone.now() + dt.timedelta(days=45),
+        )
+
+    def test_retrieve_outside_the_window(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.get(
+            reverse("event-detail", args=[self.far_off.pk])
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_update_outside_the_window(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.patch(
+            reverse("event-detail", args=[self.far_off.pk]),
+            {"title": "Dentist, moved"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.far_off.refresh_from_db()
+        self.assertEqual(self.far_off.title, "Dentist, moved")
+
+    def test_destroy_outside_the_window(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.delete(
+            reverse("event-detail", args=[self.far_off.pk])
+        )
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Event.objects.filter(pk=self.far_off.pk).exists())
+
+    def test_the_list_route_is_still_windowed(self):
+        """The fix must not turn the month grid into "every event ever"."""
+        self.client.force_authenticate(self.parent)
+        response = self.client.get(reverse("event-list"))
+        ids = [entry["id"] for entry in response.data["results"]]
+        self.assertNotIn(self.far_off.pk, ids)
+
+    def test_another_household_is_still_invisible_on_the_detail_route(self):
+        """The guard loosens a presentation filter, never the scoping."""
+        theirs = Event.objects.create(
+            household=self.other,
+            title="Not yours",
+            starts_at=timezone.now() + dt.timedelta(days=45),
+        )
+        self.client.force_authenticate(self.parent)
+        self.assertEqual(
+            self.client.get(reverse("event-detail", args=[theirs.pk])).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.patch(
+                reverse("event-detail", args=[theirs.pk]),
+                {"title": "Mine now"},
+                format="json",
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_a_child_still_cannot_write_outside_the_window(self):
+        self.client.force_authenticate(self.child)
+        response = self.client.patch(
+            reverse("event-detail", args=[self.far_off.pk]),
+            {"title": "Mine now"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

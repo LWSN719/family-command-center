@@ -184,3 +184,166 @@ class MeTests(APITestCase):
         self.client.patch(reverse("me"), {"household": other.id}, format="json")
         self.user.refresh_from_db()
         self.assertEqual(self.user.household_id, self.household.id)
+
+
+class AccountSelfServiceTests(APITestCase):
+    """PATCH /api/auth/me/ as the account settings screen uses it.
+
+    MeTests above covers a parent editing itself. These cover the rest of
+    the contract the frontend form relies on: that a child may edit their
+    own details, that neither role can edit anything the household owns,
+    and that the endpoint cannot be pointed at somebody else -- it takes
+    no id, so "somebody else" has to be ruled out by showing the other
+    member is untouched.
+    """
+
+    def setUp(self):
+        self.household = Household.objects.create(name="The Lawsons")
+
+        self.parent = User.objects.create_user(username="dad", password=PASSWORD)
+        self.parent.household = self.household
+        self.parent.role = "parent"
+        self.parent.save()
+
+        self.child = User.objects.create_user(username="maya-1")
+        self.child.set_unusable_password()
+        self.child.household = self.household
+        self.child.role = "child"
+        self.child.xp_total = 480
+        self.child.xp_balance = 200
+        self.child.set_pin("1234")
+        self.child.save()
+
+    # --- a child may manage its own profile --------------------------
+
+    def test_a_child_can_update_their_own_details(self):
+        self.client.force_authenticate(self.child)
+
+        response = self.client.patch(
+            reverse("me"),
+            {
+                "first_name": "Maya",
+                "last_name": "Lawson",
+                "email": "maya@example.com",
+                "avatar_color": "purple",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.child.refresh_from_db()
+        self.assertEqual(self.child.first_name, "Maya")
+        self.assertEqual(self.child.last_name, "Lawson")
+        self.assertEqual(self.child.email, "maya@example.com")
+        self.assertEqual(self.child.avatar_color, "purple")
+
+    def test_the_response_carries_the_new_values(self):
+        """The form stores this body straight into AuthContext."""
+        self.client.force_authenticate(self.child)
+
+        data = self.client.patch(
+            reverse("me"),
+            {"first_name": "Maya", "avatar_color": "teal"},
+            format="json",
+        ).data
+
+        self.assertEqual(data["first_name"], "Maya")
+        self.assertEqual(data["avatar_color"], "teal")
+        # Still the child's own row, not a fresh or swapped one.
+        self.assertEqual(data["id"], self.child.id)
+        self.assertEqual(data["role"], "child")
+
+    def test_an_invalid_email_is_rejected_per_field(self):
+        self.client.force_authenticate(self.child)
+
+        response = self.client.patch(
+            reverse("me"), {"email": "not-an-email"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", response.data)
+        self.child.refresh_from_db()
+        self.assertEqual(self.child.email, "")
+
+    # --- and nothing beyond it ---------------------------------------
+
+    def test_a_child_cannot_promote_themselves(self):
+        self.client.force_authenticate(self.child)
+
+        self.client.patch(reverse("me"), {"role": "parent"}, format="json")
+
+        self.child.refresh_from_db()
+        self.assertEqual(self.child.role, "child")
+
+    def test_a_child_cannot_award_themselves_xp(self):
+        self.client.force_authenticate(self.child)
+
+        self.client.patch(
+            reverse("me"),
+            {"xp_total": 999999, "xp_balance": 999999},
+            format="json",
+        )
+
+        self.child.refresh_from_db()
+        self.assertEqual(self.child.xp_total, 480)
+        self.assertEqual(self.child.xp_balance, 200)
+
+    def test_username_is_read_only(self):
+        self.client.force_authenticate(self.child)
+
+        self.client.patch(reverse("me"), {"username": "dad"}, format="json")
+
+        self.child.refresh_from_db()
+        self.assertEqual(self.child.username, "maya-1")
+
+    def test_patching_me_cannot_clear_a_pin(self):
+        self.client.force_authenticate(self.child)
+
+        self.client.patch(
+            reverse("me"), {"has_pin": False, "pin_hash": ""}, format="json"
+        )
+
+        self.child.refresh_from_db()
+        self.assertTrue(self.child.has_pin)
+        self.assertTrue(self.child.check_pin("1234"))
+
+    # --- it only ever reaches the caller ------------------------------
+
+    def test_a_child_editing_themselves_leaves_the_parent_untouched(self):
+        self.client.force_authenticate(self.child)
+
+        self.client.patch(
+            reverse("me"),
+            {"first_name": "Maya", "email": "maya@example.com"},
+            format="json",
+        )
+
+        self.parent.refresh_from_db()
+        self.assertEqual(self.parent.first_name, "")
+        self.assertEqual(self.parent.email, "")
+        self.assertEqual(self.parent.role, "parent")
+
+    def test_a_parent_cannot_aim_me_at_another_member(self):
+        """There is no id on this route; passing one changes nobody."""
+        self.client.force_authenticate(self.parent)
+
+        self.client.patch(
+            reverse("me"),
+            {"id": self.child.id, "first_name": "Renamed"},
+            format="json",
+        )
+
+        self.child.refresh_from_db()
+        self.parent.refresh_from_db()
+        self.assertEqual(self.child.first_name, "")
+        self.assertEqual(self.parent.first_name, "Renamed")
+
+    def test_patch_requires_an_active_profile(self):
+        """A household session alone is not a profile; this needs a token."""
+        self.client.force_authenticate(None)
+
+        response = self.client.patch(
+            reverse("me"), {"first_name": "Nobody"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)

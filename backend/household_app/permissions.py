@@ -17,6 +17,39 @@ def is_parent(user):
     return getattr(user, "role", None) == "parent"
 
 
+def would_leave_household_without_a_parent(member, new_role):
+    """True if taking this member off the parent role strips the last one.
+
+    A household with no parent cannot be repaired from inside the app:
+    nobody can approve a mission, manage a list, add a profile or promote
+    anyone back, and the invite code deliberately hands out `child`. The
+    only way out would be the Django admin.
+
+    The rules in MemberViewSet already make this unreachable -- a role
+    change needs a parent, and no one may change their own role, so the
+    actor is always a parent who stays one. This is the second lock on
+    the same door: it states the invariant where the mutation happens,
+    so a later change to either of those rules fails loudly instead of
+    quietly emptying the household.
+
+    A member with no household is not anybody's last parent.
+    """
+    if member.role != "parent" or new_role == "parent":
+        return False
+
+    household_id = household_of(member)
+    if household_id is None:
+        return False
+
+    from user_app.models import User
+
+    return (
+        not User.objects.filter(household_id=household_id, role="parent")
+        .exclude(pk=member.pk)
+        .exists()
+    )
+
+
 class IsHouseholdMember(permissions.BasePermission):
     """Caller is authenticated and belongs to a household."""
 

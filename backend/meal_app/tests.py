@@ -171,3 +171,81 @@ class MealTests(MealBase):
             self.client.get(reverse("meal-detail", args=[theirs.id])).status_code,
             status.HTTP_404_NOT_FOUND,
         )
+
+
+class DetailRouteIsNotWindowedTests(MealBase):
+    """A detail route must not inherit the list route's week window.
+
+    get_object() reads get_queryset(), so while ?week='s default was
+    applied unconditionally, every meal outside the current week 404'd on
+    retrieve, update and destroy -- a parent could page the planner
+    forward, see next week's dinner and then not edit it. The window is a
+    presentation filter; household scoping is the security one and is
+    applied before any of this.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.next_week = self.make_meal(
+            date=self.monday + dt.timedelta(days=9), name="Fajitas"
+        )
+
+    def test_retrieve_outside_the_week(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.get(
+            reverse("meal-detail", args=[self.next_week.pk])
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_update_outside_the_week(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.patch(
+            reverse("meal-detail", args=[self.next_week.pk]),
+            {"name": "Leftovers"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.next_week.refresh_from_db()
+        self.assertEqual(self.next_week.name, "Leftovers")
+
+    def test_destroy_outside_the_week(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.delete(
+            reverse("meal-detail", args=[self.next_week.pk])
+        )
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Meal.objects.filter(pk=self.next_week.pk).exists())
+
+    def test_the_list_route_is_still_windowed(self):
+        self.client.force_authenticate(self.parent)
+        response = self.client.get(reverse("meal-list"))
+        ids = [entry["id"] for entry in response.data["results"]]
+        self.assertNotIn(self.next_week.pk, ids)
+
+    def test_another_household_is_still_invisible_on_the_detail_route(self):
+        theirs = Meal.objects.create(
+            household=self.other,
+            date=self.monday + dt.timedelta(days=9),
+            slot=Meal.DINNER,
+            name="Not yours",
+        )
+        self.client.force_authenticate(self.parent)
+        self.assertEqual(
+            self.client.get(reverse("meal-detail", args=[theirs.pk])).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.delete(
+                reverse("meal-detail", args=[theirs.pk])
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_a_child_still_cannot_write_outside_the_week(self):
+        self.client.force_authenticate(self.child)
+        response = self.client.patch(
+            reverse("meal-detail", args=[self.next_week.pk]),
+            {"name": "Ice cream"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
