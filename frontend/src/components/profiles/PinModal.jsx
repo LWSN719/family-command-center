@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { KeyRound, Lock, ShieldCheck, X } from "lucide-react";
 
 import PinPad, { PIN_LENGTH } from "./PinPad";
+import PinSetPad from "./PinSetPad";
 import {
     displayName,
     formatCountdown,
@@ -57,6 +58,11 @@ export default function PinModal({
         }
 
         if (settingUp) {
+            if (confirmPin.length !== PIN_LENGTH) {
+                setLocalError("Confirm your new PIN.");
+                return;
+            }
+
             if (candidate !== confirmPin) {
                 setLocalError("Those PINs don't match.");
                 return;
@@ -80,12 +86,6 @@ export default function PinModal({
         onSubmit({
             pin: candidate,
         });
-    }
-
-    function handleComplete(candidate) {
-        if (!settingUp) {
-            submit(candidate);
-        }
     }
 
     let buttonText = "Unlock";
@@ -210,23 +210,23 @@ export default function PinModal({
                             </div>
                         )}
 
-                        <PinPad
-                            id="pin-entry"
-                            label={settingUp ? "New PIN" : "PIN"}
-                            value={pin}
-                            onChange={setPin}
-                            onComplete={handleComplete}
-                            disabled={busy}
-                        />
-
-                        {settingUp && (
-                            <PinPad
-                                id="pin-confirm"
-                                label="Confirm PIN"
-                                value={confirmPin}
-                                onChange={setConfirmPin}
+                        {settingUp ? (
+                            <PinSetPad
+                                id="pin-entry"
+                                pin={pin}
+                                confirmPin={confirmPin}
+                                onPinChange={setPin}
+                                onConfirmChange={setConfirmPin}
                                 disabled={busy}
-                                autoFocus={false}
+                            />
+                        ) : (
+                            <PinPad
+                                id="pin-entry"
+                                label="PIN"
+                                value={pin}
+                                onChange={setPin}
+                                onComplete={submit}
+                                disabled={busy}
                             />
                         )}
                     </>
@@ -247,7 +247,11 @@ export default function PinModal({
                         className="btn btn-primary"
                         type="button"
                         onClick={() => submit()}
-                        disabled={busy || pin.length !== PIN_LENGTH}
+                        disabled={
+                            busy ||
+                            pin.length !== PIN_LENGTH ||
+                            (settingUp && confirmPin.length !== PIN_LENGTH)
+                        }
                     >
                         <KeyRound />
                         {buttonText}

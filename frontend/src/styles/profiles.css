@@ -261,6 +261,20 @@
     gap: 1rem;
   }
 
+  /* Setting a PIN reuses the one keypad: enter, then confirm. */
+  .pin-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.875rem;
+  }
+
+  .pin-step-label {
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
   /* The real field. Visually hidden rather than display:none so that
      typing, autofill and screen readers all still work. */
   .pin-input {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 
 import { addChild } from "../../services/householdService";
-import PinPad, { PIN_LENGTH } from "../profiles/PinPad";
+import PinSetPad, { PIN_LENGTH } from "../profiles/PinSetPad";
 import { AVATAR_COLORS, initialsFor } from "../../utils/profile";
 
 export default function AddChildForm({ householdId, onClose, onSuccess }) {
@@ -38,6 +38,11 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
 
         if (pin.length !== PIN_LENGTH) {
             setError("The PIN must be 4 digits.");
+            return;
+        }
+
+        if (confirmPin.length !== PIN_LENGTH) {
+            setError("Confirm the new PIN.");
             return;
         }
 
@@ -192,20 +197,12 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
                         Create a four-digit PIN to unlock their profile.
                     </p>
 
-                    <PinPad
+                    <PinSetPad
                         id="child-pin"
-                        label="New PIN"
-                        value={pin}
-                        onChange={setPin}
-                        disabled={loading}
-                        autoFocus={false}
-                    />
-
-                    <PinPad
-                        id="child-pin-confirm"
-                        label="Confirm PIN"
-                        value={confirmPin}
-                        onChange={setConfirmPin}
+                        pin={pin}
+                        confirmPin={confirmPin}
+                        onPinChange={setPin}
+                        onConfirmChange={setConfirmPin}
                         disabled={loading}
                         autoFocus={false}
                     />

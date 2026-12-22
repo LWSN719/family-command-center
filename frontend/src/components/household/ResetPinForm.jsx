@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyRound, X } from "lucide-react";
 
 import { setMemberPin } from "../../services/householdService";
-import PinPad, { PIN_LENGTH } from "../profiles/PinPad";
+import PinSetPad, { PIN_LENGTH } from "../profiles/PinSetPad";
 import { displayName, initialsFor } from "../../utils/profile";
 
 export default function ResetPinForm({ member, onClose, onSuccess }) {
@@ -22,6 +22,11 @@ export default function ResetPinForm({ member, onClose, onSuccess }) {
 
         if (pin.length !== PIN_LENGTH) {
             setError("The PIN must be 4 digits.");
+            return;
+        }
+
+        if (confirmPin.length !== PIN_LENGTH) {
+            setError("Confirm the new PIN.");
             return;
         }
 
@@ -117,21 +122,13 @@ export default function ResetPinForm({ member, onClose, onSuccess }) {
                         </span>
                     </div>
 
-                    <PinPad
+                    <PinSetPad
                         id="reset-pin"
-                        label="New PIN"
-                        value={pin}
-                        onChange={setPin}
+                        pin={pin}
+                        confirmPin={confirmPin}
+                        onPinChange={setPin}
+                        onConfirmChange={setConfirmPin}
                         disabled={loading}
-                    />
-
-                    <PinPad
-                        id="reset-pin-confirm"
-                        label="Confirm PIN"
-                        value={confirmPin}
-                        onChange={setConfirmPin}
-                        disabled={loading}
-                        autoFocus={false}
                     />
 
                     <div className="btn-row">
