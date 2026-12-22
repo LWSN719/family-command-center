@@ -1,4 +1,5 @@
 import { useState } from "react";
+
 import {
     AlertTriangle,
     Check,
@@ -13,6 +14,7 @@ import {
     completeMission,
     rejectMission,
 } from "../../services/missionService";
+
 import { initialsFor } from "../../utils/profile";
 
 const STATUS_LABELS = {
@@ -23,24 +25,6 @@ const STATUS_LABELS = {
     expired: "Expired",
 };
 
-/**
- * One mission in the list.
- *
- * Uses the .mission classes from styles/features/missions.css, which take
- * the API's status value straight through as data-status and color the
- * rail from it. That is the same treatment the dashboard and wall display
- * use, so a mission looks the same everywhere.
- *
- * The button rules below mirror mission_app/views.py exactly:
- *   complete  the assignee, or any parent; not once it is pending or done
- *   approve   a parent, on a pending mission, who did NOT complete it
- *   reject    a parent, on a pending mission
- *   edit/del  a parent, any time
- *
- * The approve rule is the subtle one. The API refuses self-approval on
- * (completed_by or assignee), so this reads completed_by -- a parent who
- * ticked off a child's mission may not then approve their own tick.
- */
 export default function MissionCard({
     mission,
     user,
@@ -60,72 +44,129 @@ export default function MissionCard({
     const isPending = mission.status === "pending_approval";
     const isApproved = mission.status === "approved";
 
+    const isOpen =
+        mission.status === "assigned" ||
+        mission.status === "rejected";
+
     const canComplete =
-        ["assigned", "rejected"].includes(mission.status) &&
+        isOpen &&
         mission.assignee != null &&
         (isAssignee || isParent);
 
-    // Whoever pressed "done" is the one who may not approve it.
-    const completer = mission.completed_by ?? mission.assignee;
+    const completer =
+        mission.completed_by ?? mission.assignee;
+
     const canApprove =
-        isParent && isPending && mission.assignee != null && completer !== user.id;
+        isParent &&
+        isPending &&
+        mission.assignee != null &&
+        completer !== user.id;
 
     const canReject = isParent && isPending;
 
-    const overdue =
-        mission.due_at &&
-        !isApproved &&
-        new Date(mission.due_at) < new Date();
+    let overdue = false;
+
+    if (mission.due_at && !isApproved) {
+        overdue = new Date(mission.due_at) < new Date();
+    }
 
     const assignedMember = members.find(
         (member) => member.id === mission.assignee
     );
 
-    const run = async (work, fallback) => {
+    async function run(work, fallback) {
+        if (loading) {
+            return;
+        }
+
         setLoading(true);
         setError("");
 
         try {
             await work();
         } catch (err) {
-            setError(err.response?.data?.detail || fallback);
+            let message = fallback;
+
+            if (
+                err.response &&
+                err.response.data &&
+                err.response.data.detail
+            ) {
+                message = err.response.data.detail;
+            }
+
+            setError(message);
         } finally {
             setLoading(false);
         }
-    };
+    }
 
-    const handleComplete = () =>
-        run(
-            async () => onUpdated(await completeMission(mission.id)),
+    async function handleComplete() {
+        await run(
+            async () => {
+                const updated = await completeMission(mission.id);
+
+                onUpdated(updated);
+            },
             "Couldn't mark this done."
         );
+    }
 
-    const handleApprove = () =>
-        run(async () => {
-            // Approving is what awards the XP; the response carries the
-            // assignee's new totals and any badge it unlocked.
-            const result = await approveMission(mission.id);
-            onUpdated(result.mission);
-            onXpAwarded?.(result);
-        }, "Couldn't approve this mission.");
+    async function handleApprove() {
+        await run(
+            async () => {
+                const result = await approveMission(mission.id);
 
-    const handleReject = (event) => {
+                onUpdated(result.mission);
+
+                if (onXpAwarded) {
+                    onXpAwarded(result);
+                }
+            },
+            "Couldn't approve this mission."
+        );
+    }
+
+    async function handleReject(event) {
         event.preventDefault();
 
-        return run(async () => {
-            onUpdated(await rejectMission(mission.id, rejectionNote));
-            setShowRejectForm(false);
-            setRejectionNote("");
-        }, "Couldn't send this back.");
-    };
+        await run(
+            async () => {
+                const updated = await rejectMission(
+                    mission.id,
+                    rejectionNote
+                );
 
-    const dueLabel = mission.due_at
-        ? new Date(mission.due_at).toLocaleString(undefined, {
-              weekday: "short",
-              hour: "numeric",
-              minute: "2-digit",
-          })
-        : "";
+                onUpdated(updated);
+                setShowRejectForm(false);
+                setRejectionNote("");
+            },
+            "Couldn't send this back."
+        );
+    }
+
+    let dueLabel = "";
+
+    if (mission.due_at) {
+        dueLabel = new Date(mission.due_at).toLocaleString(
+            undefined,
+            {
+                weekday: "short",
+                hour: "numeric",
+                minute: "2-digit",
+            }
+        );
+    }
+
+    let memberInitials = "";
+
+    if (assignedMember) {
+        memberInitials = initialsFor(assignedMember);
+    } else if (mission.assignee_name) {
+        memberInitials = initialsFor({
+            first_name: mission.assignee_name,
+        });
+    }
 
     return (
         <li
@@ -151,10 +192,14 @@ export default function MissionCard({
             )}
 
             <div className="mission-main">
-                <p className="mission-title">{mission.title}</p>
+                <p className="mission-title">
+                    {mission.title}
+                </p>
 
                 {mission.description && (
-                    <p className="mission-desc">{mission.description}</p>
+                    <p className="mission-desc">
+                        {mission.description}
+                    </p>
                 )}
 
                 <div className="mission-meta">
@@ -165,32 +210,39 @@ export default function MissionCard({
                                 data-color={assignedMember?.avatar_color}
                                 aria-hidden="true"
                             >
-                                {initialsFor(
-                                    assignedMember ?? {
-                                        first_name: mission.assignee_name,
-                                    }
-                                )}
+                                {memberInitials}
                             </span>
+
                             {mission.assignee_name}
                         </span>
                     ) : (
-                        <span className="chip">Unassigned</span>
+                        <span className="chip">
+                            Unassigned
+                        </span>
                     )}
 
                     {mission.status !== "assigned" && (
-                        <span className="status" data-status={mission.status}>
+                        <span
+                            className="status"
+                            data-status={mission.status}
+                        >
                             {STATUS_LABELS[mission.status] ?? mission.status}
                         </span>
                     )}
 
                     {mission.tag && (
-                        <span className="chip">{mission.tag}</span>
+                        <span className="chip">
+                            {mission.tag}
+                        </span>
                     )}
 
                     {dueLabel && (
                         <span className="mission-due">
                             <Clock aria-hidden="true" />
-                            {overdue ? `Overdue — ${dueLabel}` : dueLabel}
+
+                            {overdue
+                                ? `Overdue — ${dueLabel}`
+                                : dueLabel}
                         </span>
                     )}
                 </div>
@@ -218,6 +270,7 @@ export default function MissionCard({
                             >
                                 What needs another try?
                             </label>
+
                             <textarea
                                 className="input"
                                 id={`reject-${mission.id}`}
@@ -253,7 +306,7 @@ export default function MissionCard({
                     </form>
                 )}
 
-                {(canApprove || (canReject && !showRejectForm) || isParent) && (
+                {isParent && (
                     <div className="mission-actions">
                         {canApprove && (
                             <button
@@ -279,7 +332,7 @@ export default function MissionCard({
                             </button>
                         )}
 
-                        {isParent && onEdit && (
+                        {onEdit && (
                             <button
                                 className="btn btn-ghost btn-sm"
                                 type="button"
@@ -291,7 +344,7 @@ export default function MissionCard({
                             </button>
                         )}
 
-                        {isParent && onDeleted && (
+                        {onDeleted && (
                             <button
                                 className="btn btn-danger btn-sm"
                                 type="button"
@@ -304,7 +357,6 @@ export default function MissionCard({
                         )}
                     </div>
                 )}
-
             </div>
 
             <div className="mission-end">

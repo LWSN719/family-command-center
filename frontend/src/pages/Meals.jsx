@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ChevronLeft,
     ChevronRight,
@@ -15,26 +15,25 @@ import { useAuth } from "../context/useAuth";
 import { MEAL_SLOTS, getMeals } from "../services/mealService";
 import { getMembers } from "../services/householdService";
 import { listOf, readError } from "../utils/collections";
-import { addDays, isToday, LOCALE, startOfWeek, toDateKey } from "../utils/dates.js";
+
+import {
+    addDays,
+    isToday,
+    LOCALE,
+    startOfWeek,
+    toDateKey,
+} from "../utils/dates.js";
+
 import { initialsFromName } from "../utils/profile";
 
-/**
- * The week's meal plan.
- *
- * `?week=` takes any day in the week and the API returns its Monday to
- * Sunday, matching the ISO weeks the calendar uses -- so a week here and a
- * week there are the same seven days.
- *
- * The grid always draws all four slots on all seven days, planned or not.
- * An empty slot is a real affordance for a parent (tap it to plan that
- * meal) and an honest "not planned" for everybody else, rather than a gap
- * that reads as a loading failure.
- */
 export default function Meals() {
     const { user } = useAuth();
     const isParent = user.role === "parent";
 
-    const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+    const [weekStart, setWeekStart] = useState(
+        () => startOfWeek(new Date())
+    );
+
     const [meals, setMeals] = useState([]);
     const [members, setMembers] = useState([]);
 
@@ -48,32 +47,43 @@ export default function Meals() {
 
     const weekKey = toDateKey(weekStart);
 
-    const days = useMemo(
-        () => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)),
-        [weekStart]
-    );
+    const days = [];
+
+    for (let i = 0; i < 7; i++) {
+        days.push(addDays(weekStart, i));
+    }
 
     useEffect(() => {
         let cancelled = false;
 
-        const load = async () => {
+        async function loadMeals() {
             setLoading(true);
             setError("");
 
             try {
-                const data = await getMeals({ week: weekKey });
-                if (!cancelled) setMeals(listOf(data));
+                const data = await getMeals({
+                    week: weekKey,
+                });
+
+                if (!cancelled) {
+                    setMeals(listOf(data));
+                }
             } catch (err) {
                 if (!cancelled) {
-                    setError(readError(err, "Couldn't load the meal plan."));
+                    setError(
+                        readError(err, "Couldn't load the meal plan.")
+                    );
+
                     setMeals([]);
                 }
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
-        };
+        }
 
-        load();
+        loadMeals();
 
         return () => {
             cancelled = true;
@@ -83,68 +93,114 @@ export default function Meals() {
     useEffect(() => {
         let cancelled = false;
 
-        getMembers()
-            .then((data) => {
-                if (!cancelled) setMembers(listOf(data));
-            })
-            .catch(() => {
-                // Only used to pick a cook.
-            });
+        async function loadMembers() {
+            try {
+                const data = await getMembers();
+
+                if (!cancelled) {
+                    setMembers(listOf(data));
+                }
+            } catch {
+                // The meal plan can still load without the member list.
+            }
+        }
+
+        loadMembers();
 
         return () => {
             cancelled = true;
         };
     }, []);
 
-    /* "2026-12-18|dinner" -> the meal, so a cell is one lookup rather than
-       a scan of the week per slot. */
-    const byDayAndSlot = useMemo(() => {
-        const map = new Map();
-        for (const meal of meals) {
-            map.set(`${meal.date}|${meal.slot}`, meal);
-        }
-        return map;
-    }, [meals]);
-
-    const handleSaved = (saved) => {
-        setMeals((previous) =>
-            previous.some((entry) => entry.id === saved.id)
-                ? previous.map((entry) =>
-                      entry.id === saved.id ? saved : entry
-                  )
-                : [...previous, saved]
+    function findMeal(dateKey, slot) {
+        return meals.find(
+            (meal) =>
+                meal.date === dateKey &&
+                meal.slot === slot
         );
+    }
+
+    function handleSaved(saved) {
+        setMeals((previous) => {
+            const exists = previous.some(
+                (entry) => entry.id === saved.id
+            );
+
+            if (exists) {
+                return previous.map((entry) => {
+                    if (entry.id === saved.id) {
+                        return saved;
+                    }
+
+                    return entry;
+                });
+            }
+
+            return [...previous, saved];
+        });
+
         setError("");
         setNotice(`Saved “${saved.name}”.`);
-    };
+    }
 
-    const handleDeleted = (meal) => {
+    function handleDeleted(meal) {
         setMeals((previous) =>
             previous.filter((entry) => entry.id !== meal.id)
         );
+
         setNotice(`Took “${meal.name}” off the plan.`);
-    };
+    }
 
     const todayKey = toDateKey(new Date());
-    const dinnerTonight = byDayAndSlot.get(`${todayKey}|dinner`);
+    const dinnerTonight = findMeal(todayKey, "dinner");
     const showsToday = days.some((day) => isToday(day));
 
-    const openSlot = (dateKey, slot) => {
-        if (!isParent) return;
-        const existing = byDayAndSlot.get(`${dateKey}|${slot}`);
+    function openSlot(dateKey, slot) {
+        if (!isParent) {
+            return;
+        }
+
+        const existing = findMeal(dateKey, slot);
+
         setEditing(existing ?? null);
-        setSlotTarget({ date: dateKey, slot });
+
+        setSlotTarget({
+            date: dateKey,
+            slot: slot,
+        });
+
         setShowForm(true);
-    };
+    }
 
-    const weekLabel = `${weekStart.toLocaleDateString(LOCALE, {
+    function planMeal() {
+        let dateKey = weekKey;
+
+        if (showsToday) {
+            dateKey = todayKey;
+        }
+
+        openSlot(dateKey, "dinner");
+    }
+
+    function closeForm() {
+        setShowForm(false);
+        setEditing(null);
+        setSlotTarget(null);
+    }
+
+    const weekEnd = addDays(weekStart, 6);
+
+    const startLabel = weekStart.toLocaleDateString(LOCALE, {
         month: "short",
         day: "numeric",
-    })} – ${addDays(weekStart, 6).toLocaleDateString(LOCALE, {
+    });
+
+    const endLabel = weekEnd.toLocaleDateString(LOCALE, {
         month: "short",
         day: "numeric",
-    })}`;
+    });
 
+    const weekLabel = `${startLabel} – ${endLabel}`;
     const plannedCount = meals.length;
 
     return (
@@ -156,15 +212,7 @@ export default function Meals() {
                     <button
                         className="btn btn-primary"
                         type="button"
-                        onClick={() =>
-                            openSlot(
-                                // Planning from the header should land in
-                                // the week being looked at, not jump the
-                                // form back to today.
-                                showsToday ? todayKey : toDateKey(weekStart),
-                                "dinner"
-                            )
-                        }
+                        onClick={planMeal}
                         disabled={loading}
                     >
                         <Plus size={16} />
@@ -197,6 +245,7 @@ export default function Meals() {
                                 <p className="meal-tonight-label">
                                     Dinner tonight
                                 </p>
+
                                 <p className="meal-tonight-name">
                                     {dinnerTonight.name}
                                 </p>
@@ -211,6 +260,7 @@ export default function Meals() {
                                                 dinnerTonight.cook_name
                                             )}
                                         </span>
+
                                         {dinnerTonight.cook_name} is cooking
                                     </p>
                                 )}
@@ -223,7 +273,8 @@ export default function Meals() {
                                             target="_blank"
                                             rel="noreferrer noopener"
                                         >
-                                            <ExternalLink size={13} /> Recipe
+                                            <ExternalLink size={13} />
+                                            Recipe
                                         </a>
                                     </p>
                                 )}
@@ -240,7 +291,9 @@ export default function Meals() {
                     </h2>
 
                     {plannedCount > 0 && (
-                        <span className="tile-count">{plannedCount}</span>
+                        <span className="tile-count">
+                            {plannedCount}
+                        </span>
                     )}
 
                     <span className="tile-rule" />
@@ -260,7 +313,9 @@ export default function Meals() {
                     <button
                         className="btn btn-ghost btn-sm"
                         type="button"
-                        onClick={() => setWeekStart(startOfWeek(new Date()))}
+                        onClick={() =>
+                            setWeekStart(startOfWeek(new Date()))
+                        }
                     >
                         This week
                     </button>
@@ -268,7 +323,9 @@ export default function Meals() {
                     <button
                         className="btn btn-ghost btn-icon btn-sm"
                         type="button"
-                        onClick={() => setWeekStart((week) => addDays(week, 7))}
+                        onClick={() =>
+                            setWeekStart((week) => addDays(week, 7))
+                        }
                         aria-label="Next week"
                         title="Next week"
                     >
@@ -277,18 +334,36 @@ export default function Meals() {
                 </header>
 
                 {loading ? (
-                    <SkeletonList rows={5} label="Loading the meal plan" />
+                    <SkeletonList
+                        rows={5}
+                        label="Loading the meal plan"
+                    />
                 ) : (
                     <div className="meal-plan">
-                        <div className="meal-plan-head" aria-hidden="true">
+                        <div
+                            className="meal-plan-head"
+                            aria-hidden="true"
+                        >
                             <span />
+
                             {MEAL_SLOTS.map((slot) => (
-                                <span key={slot.value}>{slot.label}</span>
+                                <span key={slot.value}>
+                                    {slot.label}
+                                </span>
                             ))}
                         </div>
 
                         {days.map((day) => {
                             const dateKey = toDateKey(day);
+
+                            const dayLabel = day.toLocaleDateString(
+                                undefined,
+                                {
+                                    weekday: "long",
+                                    month: "long",
+                                    day: "numeric",
+                                }
+                            );
 
                             return (
                                 <section
@@ -305,6 +380,7 @@ export default function Meals() {
                                                 { weekday: "short" }
                                             )}
                                         </span>
+
                                         {day.getDate()}
                                     </h3>
 
@@ -312,21 +388,18 @@ export default function Meals() {
                                         <MealCell
                                             key={slot.value}
                                             slot={slot}
-                                            meal={byDayAndSlot.get(
-                                                `${dateKey}|${slot.value}`
+                                            meal={findMeal(
+                                                dateKey,
+                                                slot.value
                                             )}
                                             canEdit={isParent}
                                             onOpen={() =>
-                                                openSlot(dateKey, slot.value)
+                                                openSlot(
+                                                    dateKey,
+                                                    slot.value
+                                                )
                                             }
-                                            dayLabel={day.toLocaleDateString(
-                                                undefined,
-                                                {
-                                                    weekday: "long",
-                                                    month: "long",
-                                                    day: "numeric",
-                                                }
-                                            )}
+                                            dayLabel={dayLabel}
                                         />
                                     ))}
                                 </section>
@@ -338,7 +411,11 @@ export default function Meals() {
                 {!loading && plannedCount === 0 && (
                     <div className="empty">
                         <CookingPot />
-                        <p className="empty-title">Nothing planned this week</p>
+
+                        <p className="empty-title">
+                            Nothing planned this week
+                        </p>
+
                         <p className="empty-text">
                             {isParent
                                 ? "Tap any slot above to put something on the menu."
@@ -354,11 +431,7 @@ export default function Meals() {
                     members={members}
                     defaultDate={slotTarget.date}
                     defaultSlot={slotTarget.slot}
-                    onClose={() => {
-                        setShowForm(false);
-                        setEditing(null);
-                        setSlotTarget(null);
-                    }}
+                    onClose={closeForm}
                     onSaved={handleSaved}
                     onDeleted={handleDeleted}
                 />
@@ -367,30 +440,26 @@ export default function Meals() {
     );
 }
 
-/**
- * One slot on one day.
- *
- * A parent gets a button, because tapping the slot is how a meal is
- * planned or changed. Everyone else gets the same cell as plain text --
- * not a disabled button, which would invite a tap and refuse it.
- */
 function MealCell({ slot, meal, canEdit, onOpen, dayLabel }) {
-    const inside = (
+    const content = (
         <>
-            <span className="meal-slot">{slot.label}</span>
+            <span className="meal-slot">
+                {slot.label}
+            </span>
 
-            {/* A span, because this same markup is rendered inside a
-                <button> for a parent, and a <button> may hold phrasing
-                content only. */}
             <span className="meal-name block">
                 {meal ? meal.name : "Not planned"}
             </span>
 
-            {meal?.cook_name && (
+            {meal && meal.cook_name && (
                 <span className="meal-cook">
-                    <span className="avatar avatar-xs" aria-hidden="true">
+                    <span
+                        className="avatar avatar-xs"
+                        aria-hidden="true"
+                    >
                         {initialsFromName(meal.cook_name)}
                     </span>
+
                     {meal.cook_name}
                 </span>
             )}
@@ -404,9 +473,17 @@ function MealCell({ slot, meal, canEdit, onOpen, dayLabel }) {
                 data-slot={slot.value}
                 data-empty={meal ? undefined : "true"}
             >
-                {inside}
+                {content}
             </div>
         );
+    }
+
+    let buttonLabel =
+        `Plan ${slot.label.toLowerCase()} for ${dayLabel}`;
+
+    if (meal) {
+        buttonLabel =
+            `Edit ${slot.label.toLowerCase()} on ${dayLabel}: ${meal.name}`;
     }
 
     return (
@@ -416,13 +493,9 @@ function MealCell({ slot, meal, canEdit, onOpen, dayLabel }) {
             data-slot={slot.value}
             data-empty={meal ? undefined : "true"}
             onClick={onOpen}
-            aria-label={
-                meal
-                    ? `Edit ${slot.label.toLowerCase()} on ${dayLabel}: ${meal.name}`
-                    : `Plan ${slot.label.toLowerCase()} for ${dayLabel}`
-            }
+            aria-label={buttonLabel}
         >
-            {inside}
+            {content}
         </button>
     );
 }

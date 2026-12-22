@@ -1,34 +1,46 @@
 import api from "./api";
 
-export const getCurrentWeather = async () => {
+export async function getCurrentWeather() {
     const response = await api.get("weather/current/");
     return response.data;
-};
+}
 
-export const getWeatherForecast = async (days = 7) => {
+export async function getWeatherForecast(days = 7) {
     const response = await api.get("weather/forecast/", {
-        params: { days },
+        params: {
+            days: days,
+        },
     });
-    return response.data;
-};
 
-export const searchLocations = async (query) => {
+    return response.data;
+}
+
+export async function searchLocations(query) {
     const response = await api.get("weather/locations/", {
-        params: { q: query },
+        params: {
+            q: query,
+        },
     });
-    return response.data;
-};
 
-export const getHolidays = async (year) => {
+    return response.data;
+}
+
+export async function getHolidays(year) {
     const response = await api.get("holidays/", {
-        params: { year },
+        params: {
+            year: year,
+        },
     });
-    return response.data;
-};
 
-export const getUpcomingHolidays = async (limit = 5) => {
-    const response = await api.get("holidays/upcoming/", {
-        params: { limit },
-    });
     return response.data;
-};
+}
+
+export async function getUpcomingHolidays(limit = 5) {
+    const response = await api.get("holidays/upcoming/", {
+        params: {
+            limit: limit,
+        },
+    });
+
+    return response.data;
+}

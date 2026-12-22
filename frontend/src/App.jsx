@@ -18,22 +18,15 @@ import More from "./pages/More";
 import { useAuth } from "./context/useAuth";
 import { STAGE } from "./context/authStage";
 
-/*
- * Three stages, three doors.
- *
- *   SIGNED_OUT -> /login            the household's username and password
- *   PICKING    -> /profiles         "Who's using the app?" + a PIN
- *   ACTIVE     -> the app           as that profile, and only that profile
- *
- * `isAuthenticated` means a profile is active. Holding a household session
- * is deliberately NOT enough to reach any page below -- it only opens the
- * picker, which mirrors what the API will and will not answer.
- */
-
-/** The landing spot for whatever stage this browser is in. */
 function homeFor(stage) {
-    if (stage === STAGE.ACTIVE) return "/dashboard";
-    if (stage === STAGE.PICKING) return "/profiles";
+    if (stage === STAGE.ACTIVE) {
+        return "/dashboard";
+    }
+
+    if (stage === STAGE.PICKING) {
+        return "/profiles";
+    }
+
     return "/login";
 }
 
@@ -51,17 +44,18 @@ function ProtectedRoute({ children }) {
     return children;
 }
 
-/** A page that needs a household and an active profile: the app proper. */
 function HouseholdRoute({ children }) {
     const { user } = useAuth();
 
+    let content = children;
+
+    if (!user || !user.household) {
+        content = <Navigate to="/household-setup" replace />;
+    }
+
     return (
         <ProtectedRoute>
-            {user?.household ? (
-                children
-            ) : (
-                <Navigate to="/household-setup" replace />
-            )}
+            {content}
         </ProtectedRoute>
     );
 }
@@ -73,6 +67,9 @@ export default function App() {
         return <p>Loading...</p>;
     }
 
+    const signedOut = stage === STAGE.SIGNED_OUT;
+    const hasHousehold = user && user.household;
+
     return (
         <Routes>
             <Route
@@ -83,36 +80,27 @@ export default function App() {
             <Route
                 path="/login"
                 element={
-                    stage === STAGE.SIGNED_OUT ? (
-                        <Login />
-                    ) : (
-                        <Navigate to={homeFor(stage)} replace />
-                    )
+                    signedOut
+                        ? <Login />
+                        : <Navigate to={homeFor(stage)} replace />
                 }
             />
 
             <Route
                 path="/register"
                 element={
-                    stage === STAGE.SIGNED_OUT ? (
-                        <Register />
-                    ) : (
-                        <Navigate to={homeFor(stage)} replace />
-                    )
+                    signedOut
+                        ? <Register />
+                        : <Navigate to={homeFor(stage)} replace />
                 }
             />
 
-            {/* The picker. Reachable on the household session alone -- and
-                still reachable while a profile is active, because that is
-                how "Switch profile" gets back here. */}
             <Route
                 path="/profiles"
                 element={
-                    stage === STAGE.SIGNED_OUT ? (
-                        <Navigate to="/login" replace />
-                    ) : (
-                        <ProfileSelect />
-                    )
+                    signedOut
+                        ? <Navigate to="/login" replace />
+                        : <ProfileSelect />
                 }
             />
 
@@ -120,11 +108,10 @@ export default function App() {
                 path="/household-setup"
                 element={
                     <ProtectedRoute>
-                        {user?.household ? (
-                            <Navigate to="/dashboard" replace />
-                        ) : (
-                            <HouseholdSetup />
-                        )}
+                        {hasHousehold
+                            ? <Navigate to="/dashboard" replace />
+                            : <HouseholdSetup />
+                        }
                     </ProtectedRoute>
                 }
             />
@@ -201,8 +188,6 @@ export default function App() {
                 }
             />
 
-            {/* The kitchen-tablet view. Same gate as every other page --
-                it drops the app chrome, not the authentication. */}
             <Route
                 path="/display"
                 element={
@@ -212,8 +197,6 @@ export default function App() {
                 }
             />
 
-            {/* The phone's fifth tab: the destinations the tab bar has no
-                room for. */}
             <Route
                 path="/more"
                 element={
@@ -223,7 +206,10 @@ export default function App() {
                 }
             />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route
+                path="*"
+                element={<Navigate to="/" replace />}
+            />
         </Routes>
     );
 }

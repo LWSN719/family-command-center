@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     CalendarDays,
     ChevronLeft,
@@ -19,9 +19,11 @@ import {
     deleteEvent as deleteEventRequest,
     getEvents,
 } from "../services/calendarService";
+
 import { getHolidays } from "../services/integrationService";
 import { getMembers } from "../services/householdService";
 import { listOf, readError } from "../utils/collections";
+
 import {
     WEEKDAYS_SHORT,
     addMonths,
@@ -34,30 +36,18 @@ import {
     toDateKey,
 } from "../utils/dates";
 
-/**
- * The household calendar.
- *
- * Two sources, deliberately kept apart on screen:
- *
- *   events     /api/events/, household-owned and parent-managed. A child
- *              reads the whole household's calendar and writes none of it.
- *   holidays   /api/holidays/, the cached Nager.Date proxy. These belong
- *              to no household, cannot be edited, and are drawn as a flag
- *              rather than as a colored event block so nobody mistakes one
- *              for something they can change.
- *
- * The month grid is 42 days, so it reaches into the month before and after
- * -- and in January and December into another year. Both the event range
- * and the holiday years are taken from the grid itself rather than from
- * the month, or the outside days come back empty.
- */
 export default function Calendar() {
     const { user } = useAuth();
     const isParent = user.role === "parent";
 
     const [cursor, setCursor] = useState(() => {
         const now = new Date();
-        return new Date(now.getFullYear(), now.getMonth(), 1);
+
+        return new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            1
+        );
     });
 
     const [events, setEvents] = useState([]);
@@ -70,61 +60,87 @@ export default function Calendar() {
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
 
-    const [selectedKey, setSelectedKey] = useState(() => toDateKey(new Date()));
+    const [selectedKey, setSelectedKey] = useState(
+        () => toDateKey(new Date())
+    );
+
     const [detailEvent, setDetailEvent] = useState(null);
     const [showForm, setShowForm] = useState(false);
     const [editing, setEditing] = useState(null);
     const [formDate, setFormDate] = useState(null);
 
     const grid = useMemo(() => monthGrid(cursor), [cursor]);
+
     const rangeStart = toDateKey(grid[0]);
     const rangeEnd = toDateKey(grid[grid.length - 1]);
-
-    const loadEvents = useCallback(async () => {
-        const data = await getEvents({ start: rangeStart, end: rangeEnd });
-        return listOf(data);
-    }, [rangeStart, rangeEnd]);
 
     useEffect(() => {
         let cancelled = false;
 
-        const load = async () => {
+        async function loadCalendar() {
             setLoading(true);
             setError("");
             setHolidayError("");
 
-            const years = [
-                ...new Set([
-                    grid[0].getFullYear(),
-                    grid[grid.length - 1].getFullYear(),
-                ]),
+            const firstYear = grid[0].getFullYear();
+            const lastYear = grid[grid.length - 1].getFullYear();
+
+            const years = [firstYear];
+
+            if (lastYear !== firstYear) {
+                years.push(lastYear);
+            }
+
+            const requests = [
+                getEvents({
+                    start: rangeStart,
+                    end: rangeEnd,
+                }),
             ];
 
-            const [eventResult, ...holidayResults] = await Promise.allSettled([
-                loadEvents(),
-                ...years.map((year) => getHolidays(year)),
-            ]);
+            for (const year of years) {
+                requests.push(getHolidays(year));
+            }
 
-            if (cancelled) return;
+            const results = await Promise.allSettled(requests);
+
+            if (cancelled) {
+                return;
+            }
+
+            const eventResult = results[0];
 
             if (eventResult.status === "fulfilled") {
-                setEvents(eventResult.value);
+                setEvents(listOf(eventResult.value));
             } else {
                 setError(
-                    readError(eventResult.reason, "Couldn't load the calendar.")
+                    readError(
+                        eventResult.reason,
+                        "Couldn't load the calendar."
+                    )
                 );
+
                 setEvents([]);
             }
 
-            const collected = holidayResults.flatMap((result) =>
-                result.status === "fulfilled"
-                    ? (result.value?.holidays ?? [])
-                    : []
-            );
+            const collected = [];
+            let holidaysFailed = false;
 
-            if (holidayResults.some((r) => r.status === "rejected")) {
-                // Holidays come from an upstream provider that may be down.
-                // That must not take the household's own calendar with it.
+            for (let i = 1; i < results.length; i++) {
+                const result = results[i];
+
+                if (result.status === "fulfilled") {
+                    const holidayList = result.value?.holidays ?? [];
+
+                    for (const holiday of holidayList) {
+                        collected.push(holiday);
+                    }
+                } else {
+                    holidaysFailed = true;
+                }
+            }
+
+            if (holidaysFailed) {
                 setHolidayError(
                     "Holidays aren't loading right now. Your own events are up to date."
                 );
@@ -132,135 +148,203 @@ export default function Calendar() {
 
             setHolidays(collected);
             setLoading(false);
-        };
+        }
 
-        load();
+        loadCalendar();
 
         return () => {
             cancelled = true;
         };
-    }, [grid, loadEvents]);
+    }, [grid, rangeStart, rangeEnd]);
 
     useEffect(() => {
         let cancelled = false;
 
-        getMembers()
-            .then((data) => {
-                if (!cancelled) setMembers(listOf(data));
-            })
-            .catch(() => {
-                // Only used to tick attendees on the form.
-            });
+        async function loadMembers() {
+            try {
+                const data = await getMembers();
+
+                if (!cancelled) {
+                    setMembers(listOf(data));
+                }
+            } catch {
+                // The calendar can still load without the member list.
+            }
+        }
+
+        loadMembers();
 
         return () => {
             cancelled = true;
         };
     }, []);
 
-    /* An event occupies every local day from its start to its end, so a
-       two-day trip shows on both. The API filters on starts_at alone, so
-       the span is worked out here from what it returned. */
     const eventsByDay = useMemo(() => {
-        const map = new Map();
+        const days = new Map();
 
         for (const event of events) {
             const start = new Date(event.starts_at);
-            if (Number.isNaN(start.getTime())) continue;
 
-            const end = event.ends_at ? new Date(event.ends_at) : start;
+            if (Number.isNaN(start.getTime())) {
+                continue;
+            }
+
+            let end = start;
+
+            if (event.ends_at) {
+                end = new Date(event.ends_at);
+            }
+
             const cursorDay = new Date(
                 start.getFullYear(),
                 start.getMonth(),
                 start.getDate()
             );
-            const lastDay = Number.isNaN(end.getTime()) ? cursorDay : end;
 
-            // A runaway ends_at must not spin here; a month's worth of
-            // span is far more than the grid can show anyway.
-            for (let step = 0; step < 60; step += 1) {
+            let lastDay = end;
+
+            if (Number.isNaN(end.getTime())) {
+                lastDay = cursorDay;
+            }
+
+            for (let step = 0; step < 60; step++) {
                 const key = toDateKey(cursorDay);
-                if (!map.has(key)) map.set(key, []);
-                map.get(key).push(event);
 
-                if (
-                    cursorDay.getFullYear() === lastDay.getFullYear() &&
-                    cursorDay.getMonth() === lastDay.getMonth() &&
-                    cursorDay.getDate() === lastDay.getDate()
-                ) {
+                if (!days.has(key)) {
+                    days.set(key, []);
+                }
+
+                days.get(key).push(event);
+
+                if (toDateKey(cursorDay) === toDateKey(lastDay)) {
                     break;
                 }
-                if (cursorDay > lastDay) break;
+
+                if (cursorDay > lastDay) {
+                    break;
+                }
+
                 cursorDay.setDate(cursorDay.getDate() + 1);
             }
         }
 
-        for (const list of map.values()) {
+        for (const list of days.values()) {
             list.sort((a, b) => {
-                if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
+                if (a.all_day !== b.all_day) {
+                    if (a.all_day) {
+                        return -1;
+                    }
+
+                    return 1;
+                }
+
                 return a.starts_at.localeCompare(b.starts_at);
             });
         }
 
-        return map;
+        return days;
     }, [events]);
 
     const holidaysByDay = useMemo(() => {
-        const map = new Map();
+        const days = new Map();
+
         for (const holiday of holidays) {
-            if (!holiday?.date) continue;
-            if (!map.has(holiday.date)) map.set(holiday.date, []);
-            map.get(holiday.date).push(holiday);
+            if (!holiday || !holiday.date) {
+                continue;
+            }
+
+            if (!days.has(holiday.date)) {
+                days.set(holiday.date, []);
+            }
+
+            days.get(holiday.date).push(holiday);
         }
-        return map;
+
+        return days;
     }, [holidays]);
 
     const selectedDate = fromDateKey(selectedKey) ?? new Date();
     const selectedEvents = eventsByDay.get(selectedKey) ?? [];
     const selectedHolidays = holidaysByDay.get(selectedKey) ?? [];
 
-    const goToToday = () => {
+    function goToToday() {
         const now = new Date();
-        setCursor(new Date(now.getFullYear(), now.getMonth(), 1));
-        setSelectedKey(toDateKey(now));
-    };
 
-    const handleSaved = (saved) => {
-        setEvents((previous) =>
-            previous.some((entry) => entry.id === saved.id)
-                ? previous.map((entry) =>
-                      entry.id === saved.id ? saved : entry
-                  )
-                : [...previous, saved]
+        setCursor(
+            new Date(now.getFullYear(), now.getMonth(), 1)
         );
+
+        setSelectedKey(toDateKey(now));
+    }
+
+    function handleSaved(saved) {
+        setEvents((previous) => {
+            const exists = previous.some(
+                (entry) => entry.id === saved.id
+            );
+
+            if (exists) {
+                return previous.map((entry) => {
+                    if (entry.id === saved.id) {
+                        return saved;
+                    }
+
+                    return entry;
+                });
+            }
+
+            return [...previous, saved];
+        });
+
         setNotice(`Saved “${saved.title}”.`);
         setError("");
         setDetailEvent(null);
-    };
+    }
 
-    const handleDelete = async (event) => {
+    async function handleDelete(event) {
+        if (busy) {
+            return;
+        }
+
         setBusy(true);
         setError("");
         setNotice("");
 
         try {
             await deleteEventRequest(event.id);
+
             setEvents((previous) =>
                 previous.filter((entry) => entry.id !== event.id)
             );
+
             setDetailEvent(null);
             setNotice(`Deleted “${event.title}”.`);
         } catch (err) {
-            setError(readError(err, "Couldn't delete this event."));
+            setError(
+                readError(err, "Couldn't delete this event.")
+            );
         } finally {
             setBusy(false);
         }
-    };
+    }
 
-    const openNewEvent = (dateKey) => {
+    function openNewEvent(dateKey) {
         setEditing(null);
         setFormDate(dateKey ?? selectedKey);
         setShowForm(true);
-    };
+    }
+
+    function openEditEvent(event) {
+        setEditing(event);
+        setFormDate(null);
+        setDetailEvent(null);
+        setShowForm(true);
+    }
+
+    function closeForm() {
+        setShowForm(false);
+        setEditing(null);
+    }
 
     return (
         <PageShell
@@ -310,7 +394,9 @@ export default function Calendar() {
                     <button
                         className="btn btn-ghost btn-icon btn-sm"
                         type="button"
-                        onClick={() => setCursor((c) => addMonths(c, -1))}
+                        onClick={() =>
+                            setCursor((previous) => addMonths(previous, -1))
+                        }
                         aria-label="Previous month"
                         title="Previous month"
                     >
@@ -328,7 +414,9 @@ export default function Calendar() {
                     <button
                         className="btn btn-ghost btn-icon btn-sm"
                         type="button"
-                        onClick={() => setCursor((c) => addMonths(c, 1))}
+                        onClick={() =>
+                            setCursor((previous) => addMonths(previous, 1))
+                        }
                         aria-label="Next month"
                         title="Next month"
                     >
@@ -337,10 +425,16 @@ export default function Calendar() {
                 </header>
 
                 {loading ? (
-                    <SkeletonList rows={5} label="Loading the calendar" />
+                    <SkeletonList
+                        rows={5}
+                        label="Loading the calendar"
+                    />
                 ) : (
                     <div className="month">
-                        <div className="month-weekdays" aria-hidden="true">
+                        <div
+                            className="month-weekdays"
+                            aria-hidden="true"
+                        >
                             {WEEKDAYS_SHORT.map((day) => (
                                 <span key={day}>{day}</span>
                             ))}
@@ -349,12 +443,27 @@ export default function Calendar() {
                         <div className="month-grid">
                             {grid.map((day) => {
                                 const key = toDateKey(day);
-                                const dayEvents = eventsByDay.get(key) ?? [];
+
+                                const dayEvents =
+                                    eventsByDay.get(key) ?? [];
+
                                 const dayHolidays =
                                     holidaysByDay.get(key) ?? [];
+
                                 const outside =
                                     day.getMonth() !== cursor.getMonth();
+
                                 const selected = key === selectedKey;
+
+                                let selectedStyle;
+
+                                if (selected) {
+                                    selectedStyle = {
+                                        outline:
+                                            "2px solid var(--color-primary)",
+                                        outlineOffset: "-2px",
+                                    };
+                                }
 
                                 return (
                                     <button
@@ -370,15 +479,7 @@ export default function Calendar() {
                                         aria-pressed={selected}
                                         aria-label={`${formatDayLong(day)}, ${dayEvents.length} events`}
                                         onClick={() => setSelectedKey(key)}
-                                        style={
-                                            selected
-                                                ? {
-                                                      outline:
-                                                          "2px solid var(--color-primary)",
-                                                      outlineOffset: "-2px",
-                                                  }
-                                                : undefined
-                                        }
+                                        style={selectedStyle}
                                     >
                                         <span className="month-date">
                                             {day.getDate()}
@@ -406,9 +507,9 @@ export default function Calendar() {
                                                 style={
                                                     event.color
                                                         ? {
-                                                              "--event-color":
-                                                                  event.color,
-                                                          }
+                                                            "--event-color":
+                                                                event.color,
+                                                        }
                                                         : undefined
                                                 }
                                             >
@@ -453,32 +554,45 @@ export default function Calendar() {
                     {selectedHolidays.length > 0 && (
                         <p className="holiday-next">
                             <Flag aria-hidden="true" />{" "}
+
                             <strong>
                                 {selectedHolidays
                                     .map((holiday) => holiday.name)
                                     .join(", ")}
                             </strong>{" "}
+
                             — public holiday
                         </p>
                     )}
 
                     {loading ? (
-                        <SkeletonList rows={2} label="Loading events" />
-                    ) : selectedEvents.length ? (
+                        <SkeletonList
+                            rows={2}
+                            label="Loading events"
+                        />
+                    ) : selectedEvents.length > 0 ? (
                         <ol className="agenda">
                             {selectedEvents.map((event) => {
                                 const { time, suffix } = clockParts(
                                     event.starts_at
                                 );
 
+                                let attendees = "Whole household";
+
+                                if (
+                                    event.attendee_names &&
+                                    event.attendee_names.length > 0
+                                ) {
+                                    attendees =
+                                        event.attendee_names.join(", ");
+                                }
+
                                 return (
                                     <li key={event.id}>
                                         <button
                                             className="agenda-item w-full text-left"
                                             type="button"
-                                            onClick={() =>
-                                                setDetailEvent(event)
-                                            }
+                                            onClick={() => setDetailEvent(event)}
                                             data-all-day={
                                                 event.all_day
                                                     ? "true"
@@ -487,9 +601,9 @@ export default function Calendar() {
                                             style={
                                                 event.color
                                                     ? {
-                                                          "--event-color":
-                                                              event.color,
-                                                      }
+                                                        "--event-color":
+                                                            event.color,
+                                                    }
                                                     : undefined
                                             }
                                         >
@@ -507,11 +621,6 @@ export default function Calendar() {
                                                 )}
                                             </time>
 
-                                            {/* Spans, not div/p: this sits
-                                                inside a <button>, whose
-                                                content model is phrasing
-                                                only. `block` puts the
-                                                layout back. */}
                                             <span className="agenda-body block">
                                                 <span className="agenda-title block">
                                                     {event.title}
@@ -527,12 +636,7 @@ export default function Calendar() {
 
                                                     <span>
                                                         <Users />
-                                                        {event.attendee_names
-                                                            ?.length
-                                                            ? event.attendee_names.join(
-                                                                  ", "
-                                                              )
-                                                            : "Whole household"}
+                                                        {attendees}
                                                     </span>
                                                 </span>
                                             </span>
@@ -544,7 +648,11 @@ export default function Calendar() {
                     ) : (
                         <div className="empty">
                             <CalendarDays />
-                            <p className="empty-title">Nothing on this day</p>
+
+                            <p className="empty-title">
+                                Nothing on this day
+                            </p>
+
                             <p className="empty-text">
                                 {isParent
                                     ? "Add something and the whole household will see it."
@@ -560,10 +668,7 @@ export default function Calendar() {
                     event={editing}
                     members={members}
                     defaultDate={formDate}
-                    onClose={() => {
-                        setShowForm(false);
-                        setEditing(null);
-                    }}
+                    onClose={closeForm}
                     onSaved={handleSaved}
                 />
             )}
@@ -573,12 +678,7 @@ export default function Calendar() {
                     event={detailEvent}
                     canEdit={isParent}
                     busy={busy}
-                    onEdit={(event) => {
-                        setEditing(event);
-                        setFormDate(null);
-                        setDetailEvent(null);
-                        setShowForm(true);
-                    }}
+                    onEdit={openEditEvent}
                     onDelete={handleDelete}
                     onClose={() => setDetailEvent(null)}
                 />

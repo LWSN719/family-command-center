@@ -1,31 +1,25 @@
 import { useState } from "react";
 import { ListChecks, X } from "lucide-react";
 
-import { createMission, updateMission } from "../../services/missionService";
+import {
+    createMission,
+    updateMission,
+} from "../../services/missionService";
+
 import { displayName } from "../../utils/profile";
 
 const MAX_XP_VALUE = 500;
 
-/**
- * Create or edit a mission. Parents only -- the API enforces that too.
- *
- * `mission` absent means "create"; passing one switches to edit and
- * PATCHes. Status is never sent: it moves only through
- * complete/approve/reject, so there is no field for it here.
- *
- * Two conversions matter:
- *   assignee  a <select> yields "" for unassigned, which has to become
- *             null rather than an empty string
- *   due_at    datetime-local gives local wall time with no zone; the API
- *             wants ISO 8601 UTC
- */
 function toLocalInputValue(iso) {
-    if (!iso) return "";
+    if (!iso) {
+        return "";
+    }
+
     const date = new Date(iso);
-    // datetime-local wants local time, and toISOString would shift it to
-    // UTC -- so subtract the offset before slicing.
     const offsetMs = date.getTimezoneOffset() * 60 * 1000;
-    return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+    const localDate = new Date(date.getTime() - offsetMs);
+
+    return localDate.toISOString().slice(0, 16);
 }
 
 export default function MissionForm({
@@ -34,14 +28,18 @@ export default function MissionForm({
     onClose,
     onSaved,
 }) {
-    const editing = !!mission;
+    const editing = Boolean(mission);
 
     const [form, setForm] = useState({
         title: mission?.title ?? "",
         description: mission?.description ?? "",
-        assignee: mission?.assignee != null ? String(mission.assignee) : "",
+        assignee: mission?.assignee != null
+            ? String(mission.assignee)
+            : "",
         tag: mission?.tag ?? "",
-        xp_value: mission?.xp_value != null ? String(mission.xp_value) : "",
+        xp_value: mission?.xp_value != null
+            ? String(mission.xp_value)
+            : "",
         due_at: toLocalInputValue(mission?.due_at),
     });
 
@@ -49,13 +47,33 @@ export default function MissionForm({
     const [error, setError] = useState("");
     const [fieldErrors, setFieldErrors] = useState({});
 
-    const handleChange = (event) => {
-        const { name, value } = event.target;
-        setForm((previous) => ({ ...previous, [name]: value }));
-    };
+    function handleChange(event) {
+        const name = event.target.name;
+        const value = event.target.value;
 
-    const handleSubmit = async (event) => {
+        setForm((previous) => ({
+            ...previous,
+            [name]: value,
+        }));
+    }
+
+    function errorFor(name) {
+        const message = fieldErrors[name];
+
+        if (Array.isArray(message)) {
+            return message[0];
+        }
+
+        return message;
+    }
+
+    async function handleSubmit(event) {
         event.preventDefault();
+
+        if (loading) {
+            return;
+        }
+
         setError("");
         setFieldErrors({});
 
@@ -63,38 +81,60 @@ export default function MissionForm({
 
         if (!Number.isInteger(xp) || xp < 0 || xp > MAX_XP_VALUE) {
             setFieldErrors({
-                xp_value: [`Enter a whole number between 0 and ${MAX_XP_VALUE}.`],
+                xp_value: [
+                    `Enter a whole number between 0 and ${MAX_XP_VALUE}.`,
+                ],
             });
+
             return;
         }
 
         setLoading(true);
 
         try {
+            let assignee = null;
+            let dueDate = null;
+
+            if (form.assignee) {
+                assignee = Number(form.assignee);
+            }
+
+            if (form.due_at) {
+                dueDate = new Date(form.due_at).toISOString();
+            }
+
             const payload = {
                 title: form.title.trim(),
                 description: form.description.trim(),
-                // "" would be sent as a blank pk; null is "unassigned".
-                assignee: form.assignee ? Number(form.assignee) : null,
+                assignee: assignee,
                 tag: form.tag.trim(),
                 xp_value: xp,
-                due_at: form.due_at
-                    ? new Date(form.due_at).toISOString()
-                    : null,
+                due_at: dueDate,
             };
 
-            const saved = editing
-                ? await updateMission(mission.id, payload)
-                : await createMission(payload);
+            let saved;
+
+            if (editing) {
+                saved = await updateMission(mission.id, payload);
+            } else {
+                saved = await createMission(payload);
+            }
 
             onSaved(saved);
             onClose();
         } catch (err) {
-            const data = err.response?.data ?? {};
+            let data = {};
+
+            if (err.response && err.response.data) {
+                data = err.response.data;
+            }
 
             if (data.detail) {
                 setError(data.detail);
-            } else if (typeof data === "object" && Object.keys(data).length) {
+            } else if (
+                typeof data === "object" &&
+                Object.keys(data).length > 0
+            ) {
                 setFieldErrors(data);
             } else {
                 setError("Couldn't save this mission.");
@@ -102,9 +142,17 @@ export default function MissionForm({
         } finally {
             setLoading(false);
         }
-    };
+    }
 
-    const errorFor = (name) => fieldErrors[name]?.[0];
+    let buttonText = "Create mission";
+
+    if (editing) {
+        buttonText = "Save changes";
+    }
+
+    if (loading) {
+        buttonText = "Saving...";
+    }
 
     return (
         <div
@@ -115,7 +163,10 @@ export default function MissionForm({
         >
             <div className="panel modal-panel">
                 <header className="section-head">
-                    <h2 className="section-title" id="mission-form-title">
+                    <h2
+                        className="section-title"
+                        id="mission-form-title"
+                    >
                         <ListChecks />{" "}
                         {editing ? "Edit mission" : "New mission"}
                     </h2>
@@ -139,9 +190,13 @@ export default function MissionForm({
 
                 <form className="form" onSubmit={handleSubmit}>
                     <div className="field">
-                        <label className="field-label" htmlFor="mission-title">
+                        <label
+                            className="field-label"
+                            htmlFor="mission-title"
+                        >
                             Title
                         </label>
+
                         <input
                             className="input"
                             id="mission-title"
@@ -150,11 +205,14 @@ export default function MissionForm({
                             onChange={handleChange}
                             maxLength={200}
                             placeholder="Take out the recycling"
-                            aria-invalid={errorFor("title") ? "true" : undefined}
+                            aria-invalid={Boolean(errorFor("title"))}
                             required
                         />
+
                         {errorFor("title") && (
-                            <p className="field-error">{errorFor("title")}</p>
+                            <p className="field-error">
+                                {errorFor("title")}
+                            </p>
                         )}
                     </div>
 
@@ -166,6 +224,7 @@ export default function MissionForm({
                             Description{" "}
                             <span className="optional">optional</span>
                         </label>
+
                         <textarea
                             className="input"
                             id="mission-description"
@@ -184,6 +243,7 @@ export default function MissionForm({
                         >
                             Assign to
                         </label>
+
                         <select
                             className="input"
                             id="mission-assignee"
@@ -197,13 +257,20 @@ export default function MissionForm({
                             </option>
 
                             {members.map((member) => (
-                                <option key={member.id} value={member.id}>
+                                <option
+                                    key={member.id}
+                                    value={member.id}
+                                >
                                     {displayName(member)}
                                 </option>
                             ))}
                         </select>
+
                         {errorFor("assignee") ? (
-                            <p className="field-error">
+                            <p
+                                className="field-error"
+                                id="mission-assignee-hint"
+                            >
                                 {errorFor("assignee")}
                             </p>
                         ) : (
@@ -225,6 +292,7 @@ export default function MissionForm({
                             >
                                 XP reward
                             </label>
+
                             <input
                                 className="input"
                                 id="mission-xp"
@@ -236,11 +304,10 @@ export default function MissionForm({
                                 step={1}
                                 value={form.xp_value}
                                 onChange={handleChange}
-                                aria-invalid={
-                                    errorFor("xp_value") ? "true" : undefined
-                                }
+                                aria-invalid={Boolean(errorFor("xp_value"))}
                                 required
                             />
+
                             {errorFor("xp_value") && (
                                 <p className="field-error">
                                     {errorFor("xp_value")}
@@ -256,6 +323,7 @@ export default function MissionForm({
                                 Category{" "}
                                 <span className="optional">optional</span>
                             </label>
+
                             <input
                                 className="input"
                                 id="mission-tag"
@@ -269,10 +337,14 @@ export default function MissionForm({
                     </div>
 
                     <div className="field">
-                        <label className="field-label" htmlFor="mission-due">
+                        <label
+                            className="field-label"
+                            htmlFor="mission-due"
+                        >
                             Due{" "}
                             <span className="optional">optional</span>
                         </label>
+
                         <input
                             className="input"
                             id="mission-due"
@@ -299,11 +371,7 @@ export default function MissionForm({
                             disabled={loading}
                         >
                             <ListChecks />
-                            {loading
-                                ? "Saving…"
-                                : editing
-                                  ? "Save changes"
-                                  : "Create mission"}
+                            {buttonText}
                         </button>
                     </div>
                 </form>

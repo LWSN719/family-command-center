@@ -5,40 +5,39 @@ import { addChild } from "../../services/householdService";
 import PinPad, { PIN_LENGTH } from "../profiles/PinPad";
 import { AVATAR_COLORS, initialsFor } from "../../utils/profile";
 
-/**
- * Add a child to the household.
- *
- * A child profile is a name, a four-digit PIN and a color -- no username
- * and no password. The backend generates an internal username so Django
- * has a unique row to key on, and gives the account an unusable password
- * so it can never reach the household login. The child signs in by picking
- * their face on the profile screen and typing their PIN.
- */
 export default function AddChildForm({ householdId, onClose, onSuccess }) {
     const [form, setForm] = useState({
         first_name: "",
         last_name: "",
         avatar_color: "blue",
     });
+
     const [pin, setPin] = useState("");
     const [confirmPin, setConfirmPin] = useState("");
-
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
-    const handleChange = (event) => {
+    function handleChange(event) {
+        const name = event.target.name;
+        const value = event.target.value;
+
         setForm((previous) => ({
             ...previous,
-            [event.target.name]: event.target.value,
+            [name]: value,
         }));
-    };
+    }
 
-    const handleSubmit = async (event) => {
+    async function handleSubmit(event) {
         event.preventDefault();
+
+        if (loading) {
+            return;
+        }
+
         setError("");
 
         if (pin.length !== PIN_LENGTH) {
-            setError(`The PIN must be ${PIN_LENGTH} digits.`);
+            setError("The PIN must be 4 digits.");
             return;
         }
 
@@ -50,22 +49,39 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
         setLoading(true);
 
         try {
-            const child = await addChild(householdId, { ...form, pin });
+            const child = await addChild(householdId, {
+                first_name: form.first_name,
+                last_name: form.last_name,
+                avatar_color: form.avatar_color,
+                pin: pin,
+            });
+
             onSuccess(child);
             onClose();
         } catch (err) {
-            const data = err.response?.data ?? {};
-            const fieldError = Object.values(data).find(Array.isArray);
+            let message =
+                "Couldn't add this child. Check the details and try again.";
 
-            setError(
-                data.detail ||
-                    fieldError?.[0] ||
-                    "Couldn't add this child. Check the details and try again."
-            );
+            if (err.response && err.response.data) {
+                const data = err.response.data;
+
+                if (data.detail) {
+                    message = data.detail;
+                } else {
+                    for (const field in data) {
+                        if (Array.isArray(data[field]) && data[field].length > 0) {
+                            message = data[field][0];
+                            break;
+                        }
+                    }
+                }
+            }
+
+            setError(message);
         } finally {
             setLoading(false);
         }
-    };
+    }
 
     return (
         <div
@@ -106,6 +122,7 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
                             >
                                 First name
                             </label>
+
                             <input
                                 className="input"
                                 id="child-first-name"
@@ -125,6 +142,7 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
                                 Last name{" "}
                                 <span className="optional">optional</span>
                             </label>
+
                             <input
                                 className="input"
                                 id="child-last-name"
@@ -150,11 +168,10 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
                                         type="radio"
                                         name="avatar_color"
                                         value={color.value}
-                                        checked={
-                                            form.avatar_color === color.value
-                                        }
+                                        checked={form.avatar_color === color.value}
                                         onChange={handleChange}
                                     />
+
                                     <span
                                         className="avatar avatar-lg"
                                         data-color={color.value}
@@ -162,6 +179,7 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
                                     >
                                         {initialsFor(form) || "?"}
                                     </span>
+
                                     <span className="sr-only">
                                         {color.label}
                                     </span>
@@ -170,48 +188,27 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
                         </div>
                     </fieldset>
 
-                    <div className="field">
-                        <span className="field-label">PIN</span>
-                        <p className="field-hint">
-                            Four digits. This is what opens their profile --
-                            they will never need a password.
-                        </p>
+                    <p className="field-hint">
+                        Create a four-digit PIN to unlock their profile.
+                    </p>
 
-                        <PinPad
-                            id="child-pin"
-                            label="New PIN"
-                            value={pin}
-                            onChange={setPin}
-                            disabled={loading}
-                            autoFocus={false}
-                        />
-                    </div>
+                    <PinPad
+                        id="child-pin"
+                        label="New PIN"
+                        value={pin}
+                        onChange={setPin}
+                        disabled={loading}
+                        autoFocus={false}
+                    />
 
-                    <div className="field">
-                        <label
-                            className="field-label"
-                            htmlFor="child-pin-confirm"
-                        >
-                            Confirm PIN
-                        </label>
-                        <input
-                            className="input code-input"
-                            id="child-pin-confirm"
-                            type="password"
-                            inputMode="numeric"
-                            autoComplete="off"
-                            maxLength={PIN_LENGTH}
-                            value={confirmPin}
-                            onChange={(event) =>
-                                setConfirmPin(
-                                    event.target.value
-                                        .replace(/\D/g, "")
-                                        .slice(0, PIN_LENGTH)
-                                )
-                            }
-                            disabled={loading}
-                        />
-                    </div>
+                    <PinPad
+                        id="child-pin-confirm"
+                        label="Confirm PIN"
+                        value={confirmPin}
+                        onChange={setConfirmPin}
+                        disabled={loading}
+                        autoFocus={false}
+                    />
 
                     <div className="btn-row">
                         <button
@@ -229,7 +226,7 @@ export default function AddChildForm({ householdId, onClose, onSuccess }) {
                             disabled={loading}
                         >
                             <Plus />
-                            {loading ? "Adding…" : "Add child"}
+                            {loading ? "Adding..." : "Add child"}
                         </button>
                     </div>
                 </form>

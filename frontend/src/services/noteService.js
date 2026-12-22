@@ -1,35 +1,40 @@
 import api from "./api";
 
-/*
- * The household notice board. Paths match note_app/urls.py:
- *   /api/notes/        CRUD -- every member reads, only parents write
- *
- * An expired announcement drops off the board by default; ?include_expired
- * brings it back, which is what the board's "show expired" toggle sends.
- */
+export async function getNotes({ includeExpired = false, pinned } = {}) {
+    const filters = {
+        page_size: 200,
+    };
 
-export const getNotes = async ({ includeExpired = false, pinned } = {}) => {
+    if (includeExpired) {
+        filters.include_expired = "true";
+    }
+
+    if (pinned) {
+        filters.pinned = "true";
+    }
+
     const response = await api.get("notes/", {
-        params: {
-            ...(includeExpired ? { include_expired: "true" } : {}),
-            ...(pinned ? { pinned: "true" } : {}),
-            page_size: 200,
-        },
+        params: filters,
     });
-    return response.data;
-};
 
-export const createNote = async (noteData) => {
+    return response.data;
+}
+
+export async function createNote(noteData) {
     const response = await api.post("notes/", noteData);
     return response.data;
-};
+}
 
-export const updateNote = async (id, changes) => {
+export async function updateNote(id, changes) {
     const response = await api.patch(`notes/${id}/`, changes);
     return response.data;
-};
+}
 
-export const deleteNote = async (id) => {
+export async function deleteNote(id) {
     await api.delete(`notes/${id}/`);
-    return { deleted: true, id };
-};
+
+    return {
+        deleted: true,
+        id: id,
+    };
+}

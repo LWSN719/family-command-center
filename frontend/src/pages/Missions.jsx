@@ -4,6 +4,7 @@ import { ListChecks, LogOut, Plus, Trophy } from "lucide-react";
 
 import AppShell from "../layouts/AppShell";
 import { useAuth } from "../context/useAuth";
+
 import MissionCard from "../components/missions/MissionCard";
 import MissionForm from "../components/missions/MissionForm";
 import SkeletonList from "../components/SkeletonList";
@@ -12,9 +13,20 @@ import {
     deleteMission,
     getMissions,
 } from "../services/missionService";
-import { getMemberXp, getMembers } from "../services/householdService";
-import { displayName, initialsFor, roleLabel } from "../utils/profile";
+
+import {
+    getMemberXp,
+    getMembers,
+} from "../services/householdService";
+
+import {
+    displayName,
+    initialsFor,
+    roleLabel,
+} from "../utils/profile";
+
 import { LOCALE } from "../utils/dates.js";
+
 import {
     pendingApprovalCount,
     sortByStatus,
@@ -22,27 +34,17 @@ import {
 } from "../utils/missions.js";
 
 function listOf(data) {
-    return Array.isArray(data) ? data : (data?.results ?? []);
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    if (data && data.results) {
+        return data.results;
+    }
+
+    return [];
 }
 
-/**
- * Every mission in the household, with the actions each role may take.
- *
- * A parent reads two lists: the missions assigned to the profile they are
- * signed in as, then everyone else's -- a partition of the same data, so
- * nothing is listed twice and nothing is lost. The unassigned pool sits in
- * the household list, since it is not yet anyone's. A child still sees the
- * one list the API gives them.
- *
- * Who sees what is the API's call, not this page's: a child's GET
- * /api/missions/ already returns only their own plus the unassigned pool,
- * and every parent-only route 403s for a child. The role checks here only
- * keep the UI from offering a button that is going to be refused.
- *
- * XP is awarded by the approve endpoint, which returns the assignee's new
- * totals and any badge it unlocked -- so the wallet and the celebration
- * both come from the server, never from arithmetic done here.
- */
 export default function Missions() {
     const { user, logout, switchProfile } = useAuth();
     const navigate = useNavigate();
@@ -63,18 +65,23 @@ export default function Missions() {
     useEffect(() => {
         let cancelled = false;
 
-        const load = async () => {
+        async function loadMissions() {
             setLoading(true);
             setError("");
 
-            const [missionResult, memberResult, xpResult] =
-                await Promise.allSettled([
-                    getMissions(),
-                    getMembers(),
-                    getMemberXp(user.id),
-                ]);
+            const results = await Promise.allSettled([
+                getMissions(),
+                getMembers(),
+                getMemberXp(user.id),
+            ]);
 
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
+
+            const missionResult = results[0];
+            const memberResult = results[1];
+            const xpResult = results[2];
 
             if (missionResult.status === "fulfilled") {
                 setMissions(listOf(missionResult.value));
@@ -91,87 +98,134 @@ export default function Missions() {
             }
 
             setLoading(false);
-        };
+        }
 
-        load();
+        loadMissions();
 
         return () => {
             cancelled = true;
         };
     }, [user.id]);
 
-    const refreshXp = async () => {
+    async function refreshXp() {
         try {
-            setXp(await getMemberXp(user.id));
+            const data = await getMemberXp(user.id);
+            setXp(data);
         } catch {
-            // The wallet is a read-out, not the source of truth; a failure
-            // here must not bury the action that just succeeded.
+            // Keep the existing XP display if refreshing fails.
         }
-    };
+    }
 
-    const handleSaved = (saved) => {
-        setMissions((previous) =>
-            previous.some((mission) => mission.id === saved.id)
-                ? previous.map((mission) =>
-                      mission.id === saved.id ? saved : mission
-                  )
-                : [saved, ...previous]
-        );
+    function handleSaved(saved) {
+        setMissions((previous) => {
+            const exists = previous.some(
+                (mission) => mission.id === saved.id
+            );
+
+            if (exists) {
+                return previous.map((mission) => {
+                    if (mission.id === saved.id) {
+                        return saved;
+                    }
+
+                    return mission;
+                });
+            }
+
+            return [saved, ...previous];
+        });
+
         setNotice(`Saved “${saved.title}”.`);
-    };
+    }
 
-    const handleUpdated = (updated) => {
+    function handleUpdated(updated) {
         setMissions((previous) =>
-            previous.map((mission) =>
-                mission.id === updated.id ? updated : mission
-            )
+            previous.map((mission) => {
+                if (mission.id === updated.id) {
+                    return updated;
+                }
+
+                return mission;
+            })
         );
+
         setError("");
-    };
+    }
 
-    /** Fired after an approval, with the award the server reported. */
-    const handleXpAwarded = (result) => {
-        const badges = result.achievements_unlocked ?? [];
+    function handleXpAwarded(result) {
+        const badges = result.achievements_unlocked || [];
+        const memberName = result.mission.assignee_name ?? "them";
 
-        setNotice(
-            `Approved — ${result.xp_awarded} XP to ` +
-                `${result.mission.assignee_name ?? "them"}.` +
-                (badges.length
-                    ? ` Unlocked: ${badges.map((b) => b.name).join(", ")}.`
-                    : "")
-        );
+        let message =
+            `Approved — ${result.xp_awarded} XP to ${memberName}.`;
 
-        // The approver is never the earner, but their own level could have
-        // moved for other reasons while this page was open.
+        if (badges.length > 0) {
+            const badgeNames = badges.map((badge) => badge.name);
+
+            message += ` Unlocked: ${badgeNames.join(", ")}.`;
+        }
+
+        setNotice(message);
         refreshXp();
-    };
+    }
 
-    const handleDelete = async (mission) => {
+    async function handleDelete(mission) {
         setError("");
         setNotice("");
 
         try {
             await deleteMission(mission.id);
+
             setMissions((previous) =>
                 previous.filter((entry) => entry.id !== mission.id)
             );
+
             setNotice(`Deleted “${mission.title}”.`);
         } catch (err) {
-            setError(
-                err.response?.data?.detail || "Couldn't delete this mission."
-            );
+            let message = "Couldn't delete this mission.";
+
+            if (
+                err.response &&
+                err.response.data &&
+                err.response.data.detail
+            ) {
+                message = err.response.data.detail;
+            }
+
+            setError(message);
         }
-    };
+    }
 
-    const handleSwitchProfile = async () => {
+    function openNewMission() {
+        setEditing(null);
+        setShowForm(true);
+    }
+
+    function openEditMission(mission) {
+        setEditing(mission);
+        setShowForm(true);
+    }
+
+    function closeForm() {
+        setShowForm(false);
+        setEditing(null);
+    }
+
+    async function handleSwitchProfile() {
         await switchProfile();
-        navigate("/profiles", { replace: true });
-    };
 
-    const handleSignOut = async () => {
+        navigate("/profiles", {
+            replace: true,
+        });
+    }
+
+    async function handleSignOut() {
         await logout();
-        navigate("/login", { replace: true });
-    };
+
+        navigate("/login", {
+            replace: true,
+        });
+    }
 
     const today = new Date().toLocaleDateString(LOCALE, {
         weekday: "long",
@@ -179,17 +233,16 @@ export default function Missions() {
         day: "numeric",
     });
 
-    // One pass, two lists: a mission is either this parent's or the rest of
-    // the household's, never both. A child reads the single sorted list.
     const { mine, household } = splitOwnMissions(missions, user.id);
     const sorted = sortByStatus(missions);
 
     const pendingCount = pendingApprovalCount(missions);
+    const myPendingCount = pendingApprovalCount(mine);
+    const householdPendingCount = pendingApprovalCount(household);
 
     const balance = xp?.xp_balance ?? user.xp_balance ?? 0;
 
-    /** One tile of missions: the shared header, list and empty state. */
-    const missionSection = ({
+    function missionSection({
         title,
         list,
         empty,
@@ -198,45 +251,18 @@ export default function Missions() {
         meta = "",
         action = false,
         rows = 4,
-    }) => (
-        <section className="tile tone-missions">
-            <header className="tile-head">
-                <h2 className="tile-title">
-                    <ListChecks aria-hidden="true" /> {title}
-                </h2>
+    }) {
+        let content;
 
-                {count > 0 && (
-                    <span
-                        className="tile-count"
-                        data-alert={alert ? "true" : undefined}
-                    >
-                        {count}
-                    </span>
-                )}
-
-                {meta && <span className="tile-meta">{meta}</span>}
-
-                <span className="tile-rule" />
-
-                {action && (
-                    <button
-                        className="btn btn-primary btn-sm"
-                        type="button"
-                        onClick={() => {
-                            setEditing(null);
-                            setShowForm(true);
-                        }}
-                        disabled={loading}
-                    >
-                        <Plus size={18} />
-                        New mission
-                    </button>
-                )}
-            </header>
-
-            {loading ? (
-                <SkeletonList rows={rows} label="Loading missions" />
-            ) : list.length ? (
+        if (loading) {
+            content = (
+                <SkeletonList
+                    rows={rows}
+                    label="Loading missions"
+                />
+            );
+        } else if (list.length > 0) {
+            content = (
                 <ul className="mission-list">
                     {list.map((mission) => (
                         <MissionCard
@@ -247,26 +273,70 @@ export default function Missions() {
                             onUpdated={handleUpdated}
                             onXpAwarded={handleXpAwarded}
                             onEdit={
-                                isParent
-                                    ? (target) => {
-                                          setEditing(target);
-                                          setShowForm(true);
-                                      }
-                                    : undefined
+                                isParent ? openEditMission : undefined
                             }
-                            onDeleted={isParent ? handleDelete : undefined}
+                            onDeleted={
+                                isParent ? handleDelete : undefined
+                            }
                         />
                     ))}
                 </ul>
-            ) : (
+            );
+        } else {
+            content = (
                 <div className="empty">
                     <ListChecks />
-                    <p className="empty-title">{empty.title}</p>
-                    <p className="empty-text">{empty.text}</p>
+
+                    <p className="empty-title">
+                        {empty.title}
+                    </p>
+
+                    <p className="empty-text">
+                        {empty.text}
+                    </p>
                 </div>
-            )}
-        </section>
-    );
+            );
+        }
+
+        return (
+            <section className="tile tone-missions">
+                <header className="tile-head">
+                    <h2 className="tile-title">
+                        <ListChecks aria-hidden="true" /> {title}
+                    </h2>
+
+                    {count > 0 && (
+                        <span
+                            className="tile-count"
+                            data-alert={alert ? "true" : undefined}
+                        >
+                            {count}
+                        </span>
+                    )}
+
+                    {meta && (
+                        <span className="tile-meta">{meta}</span>
+                    )}
+
+                    <span className="tile-rule" />
+
+                    {action && (
+                        <button
+                            className="btn btn-primary btn-sm"
+                            type="button"
+                            onClick={openNewMission}
+                            disabled={loading}
+                        >
+                            <Plus size={18} />
+                            New mission
+                        </button>
+                    )}
+                </header>
+
+                {content}
+            </section>
+        );
+    }
 
     return (
         <AppShell
@@ -277,7 +347,9 @@ export default function Missions() {
                 color: user.avatar_color,
                 meta: roleLabel(user),
             }}
-            counts={{ missions: isParent ? pendingCount : 0 }}
+            counts={{
+                missions: isParent ? pendingCount : 0,
+            }}
             today={today}
             onSwitchProfile={handleSwitchProfile}
             topbarActions={
@@ -293,8 +365,13 @@ export default function Missions() {
         >
             <header className="deck-head">
                 <div>
-                    <span className="deck-eyebrow">Mission board</span>
-                    <h1 className="deck-title">Missions</h1>
+                    <span className="deck-eyebrow">
+                        Mission board
+                    </span>
+
+                    <h1 className="deck-title">
+                        Missions
+                    </h1>
                 </div>
             </header>
 
@@ -316,13 +393,19 @@ export default function Missions() {
                     <data className="wallet-amount" value={balance}>
                         {balance}
                     </data>
+
                     <span className="wallet-unit">XP</span>
-                    <p className="wallet-label">to spend</p>
+
+                    <p className="wallet-label">
+                        to spend
+                    </p>
                 </div>
 
                 <div className="wallet-level">
                     <div className="meter-label">
-                        <span className="level">Lv {xp?.level ?? 1}</span>
+                        <span className="level">
+                            Lv {xp?.level ?? 1}
+                        </span>
 
                         {xp ? (
                             <span>
@@ -352,8 +435,8 @@ export default function Missions() {
                         title: "Your missions",
                         list: mine,
                         count: mine.length,
-                        meta: pendingApprovalCount(mine)
-                            ? `${pendingApprovalCount(mine)} waiting for approval`
+                        meta: myPendingCount
+                            ? `${myPendingCount} waiting for approval`
                             : "",
                         action: true,
                         rows: 3,
@@ -367,8 +450,8 @@ export default function Missions() {
                         title: "Household missions",
                         list: household,
                         count: household.length,
-                        meta: pendingApprovalCount(household)
-                            ? `${pendingApprovalCount(household)} waiting for approval`
+                        meta: householdPendingCount
+                            ? `${householdPendingCount} waiting for approval`
                             : "",
                         rows: 3,
                         empty: {
@@ -394,10 +477,7 @@ export default function Missions() {
                 <MissionForm
                     mission={editing}
                     members={members}
-                    onClose={() => {
-                        setShowForm(false);
-                        setEditing(null);
-                    }}
+                    onClose={closeForm}
                     onSaved={handleSaved}
                 />
             )}

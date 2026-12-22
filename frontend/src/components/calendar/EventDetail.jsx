@@ -2,13 +2,6 @@ import { CalendarDays, MapPin, Pencil, Trash2, Users, X } from "lucide-react";
 
 import { formatDayLong, formatTime } from "../../utils/dates";
 
-/**
- * One event, in full.
- *
- * Read-only for everyone; the edit and delete buttons appear only for a
- * parent, and only because the API would refuse a child's write anyway
- * (`parent_role_required`). Hiding them is a courtesy, not the control.
- */
 export default function EventDetail({
     event,
     canEdit = false,
@@ -20,13 +13,21 @@ export default function EventDetail({
     const starts = new Date(event.starts_at);
     const ends = event.ends_at ? new Date(event.ends_at) : null;
 
-    const when = event.all_day
-        ? ends && ends.toDateString() !== starts.toDateString()
-            ? `${formatDayLong(starts)} – ${formatDayLong(ends)} · All day`
-            : `${formatDayLong(starts)} · All day`
-        : ends
-          ? `${formatDayLong(starts)} · ${formatTime(event.starts_at)} – ${formatTime(event.ends_at)}`
-          : `${formatDayLong(starts)} · ${formatTime(event.starts_at)}`;
+    let when = formatDayLong(starts);
+
+    if (event.all_day) {
+        if (ends && ends.toDateString() !== starts.toDateString()) {
+            when += ` – ${formatDayLong(ends)}`;
+        }
+
+        when += " · All day";
+    } else {
+        when += ` · ${formatTime(event.starts_at)}`;
+
+        if (ends) {
+            when += ` – ${formatTime(event.ends_at)}`;
+        }
+    }
 
     const attendees = event.attendee_names ?? [];
 
@@ -87,6 +88,7 @@ export default function EventDetail({
                                     marginRight: "0.25rem",
                                 }}
                             />
+
                             {attendees.length
                                 ? attendees.join(", ")
                                 : "The whole household"}

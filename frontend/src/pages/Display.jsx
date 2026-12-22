@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+
 import {
     CalendarDays,
     CookingPot,
@@ -21,7 +22,12 @@ import { getEvents } from "../services/calendarService";
 import { getMeals } from "../services/mealService";
 import { getMissions } from "../services/missionService";
 import { getNotes } from "../services/noteService";
-import { getMemberXp, getMembers } from "../services/householdService";
+
+import {
+    getMemberXp,
+    getMembers,
+} from "../services/householdService";
+
 import {
     getCurrentWeather,
     getUpcomingHolidays,
@@ -30,7 +36,13 @@ import {
 
 import { listOf } from "../utils/collections";
 import { WEATHER_ICONS } from "../utils/icons";
-import { displayName, initialsFor, initialsFromName } from "../utils/profile";
+
+import {
+    displayName,
+    initialsFor,
+    initialsFromName,
+} from "../utils/profile";
+
 import {
     addDays,
     clockParts,
@@ -39,41 +51,22 @@ import {
     toDateKey,
 } from "../utils/dates";
 
-/* How often the board re-reads the household. Long enough that a kitchen
-   tablet is not hammering the API all day, short enough that a mission
-   ticked off upstairs shows downstairs before anyone wonders. */
 const REFRESH_MS = 5 * 60 * 1000;
 
-const OUTSTANDING = ["assigned", "rejected", "pending_approval"];
+const OUTSTANDING = [
+    "assigned",
+    "rejected",
+    "pending_approval",
+];
 
-/**
- * The wall display: a kitchen tablet or TV, read from across the room.
- *
- * It is the same data as the dashboard, laid out for distance -- no
- * sidebar, no forms, nothing to tap by accident. `.display` in
- * styles/display.css scales the root font size with the screen, so every
- * rem-based component grows together rather than each one being re-sized
- * here.
- *
- * It is an authenticated route like any other, and it shows exactly what
- * the signed-in profile may see: a parent's board carries the whole
- * household, a child's carries their own missions and progress, because
- * the API withholds the rest. Nothing here widens that -- a failed
- * per-member XP read is simply a member drawn without a level.
- */
 export default function Display() {
     const { user } = useAuth();
+    const { theme } = useTheme();
     const navigate = useNavigate();
 
     const [now, setNow] = useState(() => new Date());
-
-    /* The board follows the household's theme, and the evening button is
-       an override on top of it rather than a second theme of its own:
-       null means "whatever the app is". Without that, a household on the
-       dark theme opened a dark board whose button offered to make it
-       dark. */
-    const { theme } = useTheme();
     const [themeOverride, setThemeOverride] = useState(null);
+
     const boardTheme = themeOverride ?? theme;
     const dark = boardTheme === "dark";
 
@@ -86,121 +79,132 @@ export default function Display() {
     const [weather, setWeather] = useState(null);
     const [forecast, setForecast] = useState([]);
     const [holiday, setHoliday] = useState(null);
-
     const [loading, setLoading] = useState(true);
 
     const isParent = user.role === "parent";
     const viewerId = user.id;
 
-    // The clock is its own interval: it has to tick every minute, and the
-    // household does not.
     useEffect(() => {
-        const timer = setInterval(() => setNow(new Date()), 15 * 1000);
-        return () => clearInterval(timer);
+        const timer = setInterval(() => {
+            setNow(new Date());
+        }, 15000);
+
+        return () => {
+            clearInterval(timer);
+        };
     }, []);
 
-    /* One effect owns the whole board: the first read, the five-minute
-       refresh, and the teardown. The loader is declared inside it so the
-       interval and the first call are provably the same function and
-       nothing re-creates it on a re-render. */
     useEffect(() => {
         let cancelled = false;
 
-        const load = async () => {
+        async function loadDisplay() {
             const today = new Date();
             const todayKey = toDateKey(today);
 
-            const [
-                eventResult,
-                missionResult,
-                memberResult,
-                noteResult,
-                mealResult,
-                weatherResult,
-                forecastResult,
-                holidayResult,
-            ] = await Promise.allSettled([
+            const results = await Promise.allSettled([
                 getEvents({
                     start: todayKey,
                     end: toDateKey(addDays(today, 6)),
                 }),
-                getMissions({ status: OUTSTANDING.join(",") }),
+                getMissions({
+                    status: OUTSTANDING.join(","),
+                }),
                 getMembers(),
                 getNotes(),
-                getMeals({ week: todayKey }),
+                getMeals({
+                    week: todayKey,
+                }),
                 getCurrentWeather(),
                 getWeatherForecast(4),
                 getUpcomingHolidays(1),
             ]);
 
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
 
-            /* Every panel is settled on its own. A wall display with no
-               internet should still show tonight's dinner and who owes a
-               mission, so one failed upstream read never blanks the rest
-               of the board. */
+            const eventResult = results[0];
+            const missionResult = results[1];
+            const memberResult = results[2];
+            const noteResult = results[3];
+            const mealResult = results[4];
+            const weatherResult = results[5];
+            const forecastResult = results[6];
+            const holidayResult = results[7];
+
             if (eventResult.status === "fulfilled") {
                 setEvents(listOf(eventResult.value));
             }
+
             if (missionResult.status === "fulfilled") {
                 setMissions(listOf(missionResult.value));
             }
+
             if (noteResult.status === "fulfilled") {
                 setNotes(listOf(noteResult.value));
             }
+
             if (mealResult.status === "fulfilled") {
                 setMeals(listOf(mealResult.value));
             }
+
             if (weatherResult.status === "fulfilled") {
                 setWeather(weatherResult.value);
             }
+
             if (forecastResult.status === "fulfilled") {
-                setForecast(forecastResult.value?.days ?? []);
+                const days = forecastResult.value?.days ?? [];
+                setForecast(days);
             }
+
             if (holidayResult.status === "fulfilled") {
-                setHoliday(holidayResult.value?.holidays?.[0] ?? null);
+                const holidays = holidayResult.value?.holidays ?? [];
+                setHoliday(holidays[0] ?? null);
             }
 
             setLoading(false);
 
-            if (memberResult.status !== "fulfilled") return;
+            if (memberResult.status !== "fulfilled") {
+                return;
+            }
 
             const roster = listOf(memberResult.value);
+
             setMembers(roster);
 
-            /* A child may read only their own progress, so a child's
-               board asks for their own and nobody else's. The API is
-               what enforces that -- a child asking about a sibling gets
-               403 -- but firing the request anyway would be asking for
-               something we already know is refused, and every refusal
-               lands in the browser console as an error for whoever next
-               opens the devtools on the kitchen tablet. */
-            const subjects = isParent
-                ? roster
-                : roster.filter((member) => member.id === viewerId);
+            let subjects = roster;
 
-            /* allSettled, not all: a refusal or a dropped connection on
-               one member must leave the other columns standing. A member
-               without a summary is drawn without a level, never dropped. */
-            const summaries = await Promise.allSettled(
-                subjects.map((member) => getMemberXp(member.id))
+            if (!isParent) {
+                subjects = roster.filter(
+                    (member) => member.id === viewerId
+                );
+            }
+
+            const requests = subjects.map(
+                (member) => getMemberXp(member.id)
             );
 
-            if (cancelled) return;
+            const summaries = await Promise.allSettled(requests);
 
-            setMemberXp(
-                Object.fromEntries(
-                    summaries.flatMap((result, index) =>
-                        result.status === "fulfilled"
-                            ? [[subjects[index].id, result.value]]
-                            : []
-                    )
-                )
-            );
-        };
+            if (cancelled) {
+                return;
+            }
 
-        load();
-        const timer = setInterval(load, REFRESH_MS);
+            const xpSummaries = {};
+
+            for (let i = 0; i < summaries.length; i++) {
+                if (summaries[i].status === "fulfilled") {
+                    const memberId = subjects[i].id;
+                    xpSummaries[memberId] = summaries[i].value;
+                }
+            }
+
+            setMemberXp(xpSummaries);
+        }
+
+        loadDisplay();
+
+        const timer = setInterval(loadDisplay, REFRESH_MS);
 
         return () => {
             cancelled = true;
@@ -210,55 +214,112 @@ export default function Display() {
 
     const todayKey = toDateKey(now);
 
-    const todayEvents = events
-        .filter((event) => {
-            const start = dateKeyOf(event.starts_at);
-            const end = event.ends_at ? dateKeyOf(event.ends_at) : start;
-            return start <= todayKey && todayKey <= (end ?? start);
-        })
-        .sort((a, b) => {
-            if (a.all_day !== b.all_day) return a.all_day ? -1 : 1;
-            return a.starts_at.localeCompare(b.starts_at);
-        });
+    const todayEvents = events.filter((event) => {
+        const start = dateKeyOf(event.starts_at);
+
+        let end = start;
+
+        if (event.ends_at) {
+            end = dateKeyOf(event.ends_at);
+        }
+
+        return start <= todayKey && todayKey <= (end ?? start);
+    });
+
+    todayEvents.sort((a, b) => {
+        if (a.all_day !== b.all_day) {
+            if (a.all_day) {
+                return -1;
+            }
+
+            return 1;
+        }
+
+        return a.starts_at.localeCompare(b.starts_at);
+    });
 
     const upcomingEvents = events
-        .filter((event) => (dateKeyOf(event.starts_at) ?? "") > todayKey)
-        .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+        .filter(
+            (event) =>
+                (dateKeyOf(event.starts_at) ?? "") > todayKey
+        )
+        .sort(
+            (a, b) => a.starts_at.localeCompare(b.starts_at)
+        )
         .slice(0, 4);
 
     const dinner = meals.find(
-        (meal) => meal.date === todayKey && meal.slot === "dinner"
+        (meal) =>
+            meal.date === todayKey &&
+            meal.slot === "dinner"
     );
 
     const pinnedNotes = notes.slice(0, 2);
 
-    const groups = members
-        .map((member) => ({
-            member,
-            summary: memberXp[member.id],
-            missions: missions.filter(
-                (mission) => mission.assignee === member.id
-            ),
-        }))
-        .filter((group) => group.missions.length > 0);
+    const groups = [];
 
-    const unassigned = missions.filter((mission) => mission.assignee == null);
+    for (const member of members) {
+        const assignedMissions = missions.filter(
+            (mission) => mission.assignee === member.id
+        );
+
+        if (assignedMissions.length > 0) {
+            groups.push({
+                member: member,
+                summary: memberXp[member.id],
+                missions: assignedMissions,
+            });
+        }
+    }
+
+    const unassigned = missions.filter(
+        (mission) => mission.assignee == null
+    );
 
     const { time, suffix } = clockParts(now.toISOString());
-    const WeatherIcon = weather
-        ? (WEATHER_ICONS[weather.icon] ?? WEATHER_ICONS.default)
-        : null;
+
+    let WeatherIcon = null;
+
+    if (weather) {
+        WeatherIcon =
+            WEATHER_ICONS[weather.icon] ?? WEATHER_ICONS.default;
+    }
+
+    let holidayMessage = "";
+
+    if (holiday) {
+        if (holiday.days_away === 0) {
+            holidayMessage = "today";
+        } else if (holiday.days_away === 1) {
+            holidayMessage = "tomorrow";
+        } else {
+            holidayMessage = `in ${holiday.days_away} days`;
+        }
+    }
+
+    function toggleDisplayTheme() {
+        if (dark) {
+            setThemeOverride("light");
+        } else {
+            setThemeOverride("dark");
+        }
+    }
 
     return (
         <div className="display" data-theme={boardTheme}>
             <header className="display-header">
                 <div className="display-clock">
-                    <time className="display-time" dateTime={now.toISOString()}>
+                    <time
+                        className="display-time"
+                        dateTime={now.toISOString()}
+                    >
                         {time}
                         <span>{suffix}</span>
                     </time>
 
-                    <p className="display-date">{formatDayLong(now)}</p>
+                    <p className="display-date">
+                        {formatDayLong(now)}
+                    </p>
                 </div>
 
                 {weather && (
@@ -275,12 +336,17 @@ export default function Display() {
                                 <p className="weather-temp">
                                     {Math.round(weather.temperature)}°
                                 </p>
+
                                 <p className="weather-label">
                                     {weather.condition}
+
                                     {weather.location?.label
                                         ? ` · ${weather.location.label}`
                                         : ""}
-                                    {weather.stale ? " · last known" : ""}
+
+                                    {weather.stale
+                                        ? " · last known"
+                                        : ""}
                                 </p>
                             </div>
                         </div>
@@ -291,6 +357,7 @@ export default function Display() {
                                     const DayIcon =
                                         WEATHER_ICONS[day.icon] ??
                                         WEATHER_ICONS.default;
+
                                     const when = new Date(
                                         `${day.date}T12:00:00`
                                     );
@@ -306,9 +373,12 @@ export default function Display() {
                                                     { weekday: "short" }
                                                 )}
                                             </span>
+
                                             <DayIcon aria-hidden="true" />
+
                                             <span>
                                                 {Math.round(day.high)}°{" "}
+
                                                 <small>
                                                     {Math.round(day.low)}°
                                                 </small>
@@ -325,18 +395,23 @@ export default function Display() {
                     <span className="brand-mark">
                         <BrandMark />
                     </span>
+
                     {user.household?.name ?? "Family Command Center"}
 
                     <button
                         className="btn btn-ghost btn-icon btn-sm"
                         type="button"
-                        onClick={() =>
-                            setThemeOverride(dark ? "light" : "dark")
-                        }
+                        onClick={toggleDisplayTheme}
                         aria-label={
-                            dark ? "Use the daytime theme" : "Use the evening theme"
+                            dark
+                                ? "Use the daytime theme"
+                                : "Use the evening theme"
                         }
-                        title={dark ? "Daytime theme" : "Evening theme"}
+                        title={
+                            dark
+                                ? "Daytime theme"
+                                : "Evening theme"
+                        }
                     >
                         {dark ? <Sun /> : <Moon />}
                     </button>
@@ -354,7 +429,6 @@ export default function Display() {
             </header>
 
             <div className="display-grid">
-                {/* Today, then what is coming. */}
                 <section className="display-panel tone-calendar">
                     <header className="section-head">
                         <h2 className="section-title">
@@ -362,10 +436,11 @@ export default function Display() {
                         </h2>
                     </header>
 
-                    {todayEvents.length ? (
+                    {todayEvents.length > 0 ? (
                         <ol className="agenda">
                             {todayEvents.map((event) => {
                                 const parts = clockParts(event.starts_at);
+
                                 const past =
                                     !event.all_day &&
                                     new Date(
@@ -376,16 +451,20 @@ export default function Display() {
                                     <li
                                         className="agenda-item"
                                         key={event.id}
-                                        data-past={past ? "true" : undefined}
+                                        data-past={
+                                            past ? "true" : undefined
+                                        }
                                         data-all-day={
-                                            event.all_day ? "true" : undefined
+                                            event.all_day
+                                                ? "true"
+                                                : undefined
                                         }
                                         style={
                                             event.color
                                                 ? {
-                                                      "--event-color":
-                                                          event.color,
-                                                  }
+                                                    "--event-color":
+                                                        event.color,
+                                                }
                                                 : undefined
                                         }
                                     >
@@ -398,7 +477,9 @@ export default function Display() {
                                             ) : (
                                                 <>
                                                     {parts.time}{" "}
-                                                    <span>{parts.suffix}</span>
+                                                    <span>
+                                                        {parts.suffix}
+                                                    </span>
                                                 </>
                                             )}
                                         </time>
@@ -408,17 +489,9 @@ export default function Display() {
                                                 {event.title}
                                             </p>
 
-                                            {/* Boolean(), not the bare
-                                                expression: an event with
-                                                no location and no named
-                                                attendees leaves `0` as
-                                                the value, and React
-                                                renders a literal 0 on the
-                                                wall. */}
                                             {Boolean(
                                                 event.location ||
-                                                    event.attendee_names
-                                                        ?.length
+                                                event.attendee_names?.length
                                             ) && (
                                                 <p className="agenda-meta">
                                                     {event.location && (
@@ -428,14 +501,15 @@ export default function Display() {
                                                         </span>
                                                     )}
 
-                                                    {event.attendee_names
-                                                        ?.length ? (
+                                                    {Boolean(
+                                                        event.attendee_names?.length
+                                                    ) && (
                                                         <span>
                                                             {event.attendee_names.join(
                                                                 ", "
                                                             )}
                                                         </span>
-                                                    ) : null}
+                                                    )}
                                                 </p>
                                             )}
                                         </div>
@@ -444,10 +518,11 @@ export default function Display() {
                             })}
                         </ol>
                     ) : loading ? (
-                        <p className="quiet">Loading…</p>
+                        <p className="quiet">Loading...</p>
                     ) : (
                         <div className="display-done">
-                            <PartyPopper aria-hidden="true" /> Nothing on today
+                            <PartyPopper aria-hidden="true" />
+                            Nothing on today
                         </div>
                     )}
 
@@ -457,12 +532,16 @@ export default function Display() {
                                 className="section-head"
                                 style={{ marginTop: "1rem" }}
                             >
-                                <h2 className="section-title">Coming up</h2>
+                                <h2 className="section-title">
+                                    Coming up
+                                </h2>
                             </header>
 
                             <ol className="agenda">
                                 {upcomingEvents.map((event) => {
-                                    const when = new Date(event.starts_at);
+                                    const when = new Date(
+                                        event.starts_at
+                                    );
 
                                     return (
                                         <li
@@ -471,9 +550,9 @@ export default function Display() {
                                             style={
                                                 event.color
                                                     ? {
-                                                          "--event-color":
-                                                              event.color,
-                                                      }
+                                                        "--event-color":
+                                                            event.color,
+                                                    }
                                                     : undefined
                                             }
                                         >
@@ -503,28 +582,31 @@ export default function Display() {
                     )}
                 </section>
 
-                {/* One column per person, with what is still outstanding. */}
-                <section className="display-panel display-members" aria-label="Missions">
+                <section
+                    className="display-panel display-members"
+                    aria-label="Missions"
+                >
                     {groups.map((group) => {
+                        const member = group.member;
                         const summary = group.summary;
 
                         return (
                             <div
                                 className="display-member"
-                                key={group.member.id}
+                                key={member.id}
                             >
                                 <div className="display-member-head">
                                     <span
                                         className="avatar avatar-lg"
-                                        data-color={group.member.avatar_color}
+                                        data-color={member.avatar_color}
                                         aria-hidden="true"
                                     >
-                                        {initialsFor(group.member)}
+                                        {initialsFor(member)}
                                     </span>
 
                                     <div className="member-text">
                                         <span className="member-name">
-                                            {displayName(group.member)}
+                                            {displayName(member)}
                                         </span>
 
                                         <span className="member-meta">
@@ -533,6 +615,7 @@ export default function Display() {
                                                     Lv {summary.level}
                                                 </span>
                                             )}
+
                                             {summary ? " · " : ""}
                                             {group.missions.length} to go
                                         </span>
@@ -559,40 +642,10 @@ export default function Display() {
                                     </progress>
                                 )}
 
-                                <ul className="mission-list">
-                                    {group.missions.map((mission) => (
-                                        <li
-                                            className="mission"
-                                            data-status={mission.status}
-                                            key={mission.id}
-                                        >
-                                            <div className="mission-main">
-                                                <p className="mission-title">
-                                                    {mission.title}
-                                                </p>
-
-                                                {mission.status ===
-                                                    "pending_approval" && (
-                                                    <div className="mission-meta">
-                                                        <span>
-                                                            Waiting to be
-                                                            approved
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            <div className="mission-end">
-                                                <data
-                                                    className="xp"
-                                                    value={mission.xp_value}
-                                                >
-                                                    {mission.xp_value}
-                                                </data>
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
+                                <DisplayMissionList
+                                    missions={group.missions}
+                                    showApproval={true}
+                                />
                             </div>
                         );
                     })}
@@ -611,50 +664,32 @@ export default function Display() {
                                     <span className="member-name">
                                         Up for grabs
                                     </span>
+
                                     <span className="member-meta">
                                         {unassigned.length} unassigned
                                     </span>
                                 </div>
                             </div>
 
-                            <ul className="mission-list">
-                                {unassigned.map((mission) => (
-                                    <li
-                                        className="mission"
-                                        data-status={mission.status}
-                                        key={mission.id}
-                                    >
-                                        <div className="mission-main">
-                                            <p className="mission-title">
-                                                {mission.title}
-                                            </p>
-                                        </div>
-
-                                        <div className="mission-end">
-                                            <data
-                                                className="xp"
-                                                value={mission.xp_value}
-                                            >
-                                                {mission.xp_value}
-                                            </data>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
+                            <DisplayMissionList
+                                missions={unassigned}
+                                showApproval={false}
+                            />
                         </div>
                     )}
 
-                    {!loading && !groups.length && !unassigned.length && (
-                        <div className="display-member">
-                            <div className="display-done">
-                                <PartyPopper aria-hidden="true" /> Every
-                                mission is done
+                    {!loading &&
+                        groups.length === 0 &&
+                        unassigned.length === 0 && (
+                            <div className="display-member">
+                                <div className="display-done">
+                                    <PartyPopper aria-hidden="true" />
+                                    Every mission is done
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
                 </section>
 
-                {/* The household at a glance. */}
                 <aside className="display-side">
                     {dinner && (
                         <section className="display-panel panel-tinted tone-meals">
@@ -667,6 +702,7 @@ export default function Display() {
                                     <p className="meal-tonight-label">
                                         Dinner tonight
                                     </p>
+
                                     <p className="meal-tonight-name">
                                         {dinner.name}
                                     </p>
@@ -681,6 +717,7 @@ export default function Display() {
                                                     dinner.cook_name
                                                 )}
                                             </span>
+
                                             {dinner.cook_name} is cooking
                                         </p>
                                     )}
@@ -726,16 +763,50 @@ export default function Display() {
                             <p className="holiday-next">
                                 <Flag aria-hidden="true" />{" "}
                                 <strong>{holiday.name}</strong>{" "}
-                                {holiday.days_away === 0
-                                    ? "today"
-                                    : holiday.days_away === 1
-                                      ? "tomorrow"
-                                      : `in ${holiday.days_away} days`}
+                                {holidayMessage}
                             </p>
                         </section>
                     )}
                 </aside>
             </div>
         </div>
+    );
+}
+
+function DisplayMissionList({ missions, showApproval }) {
+    return (
+        <ul className="mission-list">
+            {missions.map((mission) => (
+                <li
+                    className="mission"
+                    data-status={mission.status}
+                    key={mission.id}
+                >
+                    <div className="mission-main">
+                        <p className="mission-title">
+                            {mission.title}
+                        </p>
+
+                        {showApproval &&
+                            mission.status === "pending_approval" && (
+                                <div className="mission-meta">
+                                    <span>
+                                        Waiting to be approved
+                                    </span>
+                                </div>
+                            )}
+                    </div>
+
+                    <div className="mission-end">
+                        <data
+                            className="xp"
+                            value={mission.xp_value}
+                        >
+                            {mission.xp_value}
+                        </data>
+                    </div>
+                </li>
+            ))}
+        </ul>
     );
 }

@@ -2,7 +2,10 @@ import { useState } from "react";
 import { House, KeyRound } from "lucide-react";
 
 import AuthLayout from "../layouts/AuthLayout.jsx";
-import { createHousehold, joinHousehold } from "../services/householdService";
+import {
+    createHousehold,
+    joinHousehold,
+} from "../services/householdService";
 import { useAuth } from "../context/useAuth";
 
 export default function HouseholdSetup() {
@@ -14,29 +17,58 @@ export default function HouseholdSetup() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
-    const handleSubmit = async (event) => {
+    const creating = mode === "create";
+
+    async function handleSubmit(event) {
         event.preventDefault();
+
+        if (loading) {
+            return;
+        }
+
         setError("");
         setLoading(true);
 
         try {
-            if (mode === "create") {
-                await createHousehold({ name });
+            if (creating) {
+                await createHousehold({
+                    name: name,
+                });
             } else {
                 await joinHousehold(inviteCode);
             }
+
             await refreshUser();
         } catch (err) {
-            setError(
-                err.response?.data?.detail ??
-                    (mode === "create"
-                        ? "Couldn't create your household."
-                        : "Couldn't join that household.")
-            );
+            let message = "Couldn't join that household.";
+
+            if (creating) {
+                message = "Couldn't create your household.";
+            }
+
+            if (
+                err.response &&
+                err.response.data &&
+                err.response.data.detail
+            ) {
+                message = err.response.data.detail;
+            }
+
+            setError(message);
         } finally {
             setLoading(false);
         }
-    };
+    }
+
+    let buttonText = "Join household";
+
+    if (creating) {
+        buttonText = "Create household";
+    }
+
+    if (loading) {
+        buttonText = "Working...";
+    }
 
     return (
         <AuthLayout>
@@ -45,7 +77,10 @@ export default function HouseholdSetup() {
                 <li aria-current="step">Your household</li>
             </ol>
 
-            <h1 className="auth-title">Set up your household</h1>
+            <h1 className="auth-title">
+                Set up your household
+            </h1>
+
             <p className="auth-sub">
                 Start a new one, or join your family&apos;s with the code a
                 parent shares.
@@ -71,13 +106,16 @@ export default function HouseholdSetup() {
                             checked={mode === "create"}
                             onChange={() => setMode("create")}
                         />
+
                         <span className="icon-tile tone-missions">
                             <House />
                         </span>
+
                         <span className="choice-text">
                             <span className="choice-title">
                                 Create a household
                             </span>
+
                             <span className="choice-desc">
                                 You&apos;ll be its first parent and can add
                                 everyone else.
@@ -93,13 +131,16 @@ export default function HouseholdSetup() {
                             checked={mode === "join"}
                             onChange={() => setMode("join")}
                         />
+
                         <span className="icon-tile tone-rewards">
                             <KeyRound />
                         </span>
+
                         <span className="choice-text">
                             <span className="choice-title">
                                 Join with an invite code
                             </span>
+
                             <span className="choice-desc">
                                 Find it in a parent&apos;s household settings.
                             </span>
@@ -107,11 +148,15 @@ export default function HouseholdSetup() {
                     </label>
                 </fieldset>
 
-                {mode === "create" ? (
+                {creating ? (
                     <div className="field">
-                        <label className="field-label" htmlFor="household-name">
+                        <label
+                            className="field-label"
+                            htmlFor="household-name"
+                        >
                             Household name
                         </label>
+
                         <input
                             className="input"
                             id="household-name"
@@ -127,6 +172,7 @@ export default function HouseholdSetup() {
                         <label className="field-label" htmlFor="join-code">
                             Invite code
                         </label>
+
                         <input
                             className="input code-input"
                             id="join-code"
@@ -147,17 +193,18 @@ export default function HouseholdSetup() {
                     type="submit"
                     disabled={loading}
                 >
-                    {loading
-                        ? "Working…"
-                        : mode === "create"
-                          ? "Create household"
-                          : "Join household"}
+                    {buttonText}
                 </button>
             </form>
 
             <p className="auth-switch">
                 Signed in as the wrong person?{" "}
-                <button className="link" type="button" onClick={logout}>
+
+                <button
+                    className="link"
+                    type="button"
+                    onClick={logout}
+                >
                     Sign out
                 </button>
             </p>

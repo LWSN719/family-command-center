@@ -4,6 +4,7 @@ import { Gift, History, LogOut, Plus } from "lucide-react";
 
 import AppShell from "../layouts/AppShell";
 import { useAuth } from "../context/useAuth";
+
 import RewardCard from "../components/rewards/RewardCard";
 import RewardForm from "../components/rewards/RewardForm";
 import RedemptionCard from "../components/rewards/RedemptionCard";
@@ -18,26 +19,23 @@ import {
     getRewards,
     redeemReward,
 } from "../services/rewardService";
+
 import { getMemberXp } from "../services/householdService";
 import { displayName, initialsFor, roleLabel } from "../utils/profile";
 import { LOCALE } from "../utils/dates.js";
 
 function listOf(data) {
-    return Array.isArray(data) ? data : (data?.results ?? []);
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    if (data && data.results) {
+        return data.results;
+    }
+
+    return [];
 }
 
-/**
- * The rewards shelf and the redemption queue.
- *
- * Who sees what is decided by the API, not here: a child's GET
- * /api/redemptions/ already returns only their own, and every parent-only
- * action 403s for a child. The role checks below only keep the UI from
- * offering a button that is going to be refused.
- *
- * XP balance is read back from the server after every action that moves it
- * -- redeem and deny-with-refund both return the member's new balance --
- * so the wallet never drifts from the ledger.
- */
 export default function Rewards() {
     const { user, logout, switchProfile } = useAuth();
     const navigate = useNavigate();
@@ -59,18 +57,23 @@ export default function Rewards() {
     useEffect(() => {
         let cancelled = false;
 
-        const load = async () => {
+        async function loadRewards() {
             setLoading(true);
             setError("");
 
-            const [rewardResult, redemptionResult, xpResult] =
-                await Promise.allSettled([
-                    getRewards(),
-                    getRedemptions(),
-                    getMemberXp(user.id),
-                ]);
+            const results = await Promise.allSettled([
+                getRewards(),
+                getRedemptions(),
+                getMemberXp(user.id),
+            ]);
 
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
+
+            const rewardResult = results[0];
+            const redemptionResult = results[1];
+            const xpResult = results[2];
 
             if (rewardResult.status === "fulfilled") {
                 setRewards(listOf(rewardResult.value));
@@ -87,25 +90,36 @@ export default function Rewards() {
             }
 
             setLoading(false);
-        };
+        }
 
-        load();
+        loadRewards();
 
         return () => {
             cancelled = true;
         };
     }, [user.id]);
 
-    const readError = (err, fallback) => {
-        const data = err.response?.data;
-        if (!data) return fallback;
-        if (typeof data.detail === "string") return data.detail;
-        const field = Object.values(data).find(Array.isArray);
-        return field?.[0] ?? fallback;
-    };
+    function readError(err, fallback) {
+        if (!err.response || !err.response.data) {
+            return fallback;
+        }
 
-    /** Run one action with a spinner on its card and a shared error line. */
-    const run = async (id, work, fallbackMessage) => {
+        const data = err.response.data;
+
+        if (typeof data.detail === "string") {
+            return data.detail;
+        }
+
+        for (const field in data) {
+            if (Array.isArray(data[field]) && data[field].length > 0) {
+                return data[field][0];
+            }
+        }
+
+        return fallback;
+    }
+
+    async function run(id, work, fallbackMessage) {
         setBusyId(id);
         setError("");
         setNotice("");
@@ -117,53 +131,81 @@ export default function Rewards() {
         } finally {
             setBusyId(null);
         }
-    };
+    }
 
-    // --- rewards --------------------------------------------------------
+    function handleSaved(saved) {
+        setRewards((previous) => {
+            const exists = previous.some(
+                (reward) => reward.id === saved.id
+            );
 
-    const handleSaved = (saved) => {
-        setRewards((previous) =>
-            previous.some((reward) => reward.id === saved.id)
-                ? previous.map((reward) =>
-                      reward.id === saved.id ? saved : reward
-                  )
-                : [...previous, saved]
-        );
+            if (exists) {
+                return previous.map((reward) => {
+                    if (reward.id === saved.id) {
+                        return saved;
+                    }
+
+                    return reward;
+                });
+            }
+
+            return [...previous, saved];
+        });
+
         setNotice(`Saved “${saved.name}”.`);
-    };
+    }
 
-    const handleDelete = (reward) =>
-        run(
+    async function handleDelete(reward) {
+        await run(
             reward.id,
             async () => {
                 const result = await deleteReward(reward.id);
 
                 if (result.deleted) {
                     setRewards((previous) =>
-                        previous.filter((entry) => entry.id !== reward.id)
+                        previous.filter(
+                            (entry) => entry.id !== reward.id
+                        )
                     );
-                    setNotice(`Deleted “${reward.name}”.`);
-                    return;
-                }
 
-                // It had redemptions, so the API deactivated it instead of
-                // deleting it -- the XP ledger has to keep pointing at
-                // something. Show the row in its new, inactive state.
-                setRewards((previous) =>
-                    previous.map((entry) =>
-                        entry.id === reward.id ? result.reward : entry
-                    )
-                );
-                setNotice(
-                    `“${reward.name}” has been redeemed before, so it was ` +
-                        "turned off rather than deleted."
-                );
+                    setNotice(`Deleted “${reward.name}”.`);
+                } else {
+                    setRewards((previous) =>
+                        previous.map((entry) => {
+                            if (entry.id === reward.id) {
+                                return result.reward;
+                            }
+
+                            return entry;
+                        })
+                    );
+
+                    setNotice(
+                        `“${reward.name}” has been redeemed before, ` +
+                        "so it was turned off rather than deleted."
+                    );
+                }
             },
             "Couldn't delete this reward."
         );
+    }
 
-    const handleRedeem = (reward) =>
-        run(
+    function updateXp(result) {
+        setXp((previous) => {
+            if (!previous) {
+                return previous;
+            }
+
+            return {
+                ...previous,
+                xp_balance: result.member_xp_balance,
+                level: result.level,
+            };
+        });
+    }
+
+    async function handleRedeem(reward) {
+        await run(
             reward.id,
             async () => {
                 const result = await redeemReward(reward.id);
@@ -173,20 +215,10 @@ export default function Rewards() {
                     ...previous,
                 ]);
 
-                // The server tells us the new balance; don't compute it.
-                setXp((previous) =>
-                    previous
-                        ? {
-                              ...previous,
-                              xp_balance: result.member_xp_balance,
-                              level: result.level,
-                          }
-                        : previous
-                );
+                updateXp(result);
 
-                // Stock and affordability both moved.
-                const fresh = await getRewards();
-                setRewards(listOf(fresh));
+                const freshRewards = await getRewards();
+                setRewards(listOf(freshRewards));
 
                 setNotice(
                     `Redeemed “${reward.name}” for ${result.xp_spent} XP.`
@@ -194,79 +226,109 @@ export default function Rewards() {
             },
             "Couldn't redeem this reward."
         );
+    }
 
-    // --- redemptions ----------------------------------------------------
-
-    const replaceRedemption = (updated) =>
+    function replaceRedemption(updated) {
         setRedemptions((previous) =>
-            previous.map((entry) =>
-                entry.id === updated.id ? updated : entry
-            )
-        );
+            previous.map((entry) => {
+                if (entry.id === updated.id) {
+                    return updated;
+                }
 
-    const handleApprove = (redemption) =>
-        run(
+                return entry;
+            })
+        );
+    }
+
+    async function handleApprove(redemption) {
+        await run(
             redemption.id,
             async () => {
-                replaceRedemption(await approveRedemption(redemption.id));
-                setNotice(`Approved “${redemption.reward_name}”.`);
+                const updated = await approveRedemption(redemption.id);
+
+                replaceRedemption(updated);
+
+                setNotice(
+                    `Approved “${redemption.reward_name}”.`
+                );
             },
             "Couldn't approve this redemption."
         );
+    }
 
-    const handleDeny = (redemption, note = "") =>
-        run(
+    async function handleDeny(redemption, note = "") {
+        await run(
             redemption.id,
             async () => {
-                // Denying is what refunds: the API returns the XP and the
-                // member's new balance in the same response.
-                const result = await denyRedemption(redemption.id, note);
+                const result = await denyRedemption(
+                    redemption.id,
+                    note
+                );
+
                 replaceRedemption(result.redemption);
 
                 if (result.redemption.member === user.id) {
-                    setXp((previous) =>
-                        previous
-                            ? {
-                                  ...previous,
-                                  xp_balance: result.member_xp_balance,
-                                  level: result.level,
-                              }
-                            : previous
-                    );
+                    updateXp(result);
                 }
 
-                // The refund may have put a reward back in reach.
-                setRewards(listOf(await getRewards()));
+                const freshRewards = await getRewards();
+                setRewards(listOf(freshRewards));
 
                 setNotice(
-                    `Denied “${result.redemption.reward_name}” and refunded ` +
-                        `${result.xp_refunded} XP.`
+                    `Denied “${result.redemption.reward_name}” and ` +
+                    `refunded ${result.xp_refunded} XP.`
                 );
             },
             "Couldn't deny this redemption."
         );
+    }
 
-    const handleFulfill = (redemption) =>
-        run(
+    async function handleFulfill(redemption) {
+        await run(
             redemption.id,
             async () => {
-                replaceRedemption(await fulfillRedemption(redemption.id));
-                setNotice(`Marked “${redemption.reward_name}” as given.`);
+                const updated = await fulfillRedemption(redemption.id);
+
+                replaceRedemption(updated);
+
+                setNotice(
+                    `Marked “${redemption.reward_name}” as given.`
+                );
             },
             "Couldn't mark this as fulfilled."
         );
+    }
 
-    // --- shell ----------------------------------------------------------
+    function openNewReward() {
+        setEditing(null);
+        setShowForm(true);
+    }
 
-    const handleSwitchProfile = async () => {
+    function openEditReward(reward) {
+        setEditing(reward);
+        setShowForm(true);
+    }
+
+    function closeForm() {
+        setShowForm(false);
+        setEditing(null);
+    }
+
+    async function handleSwitchProfile() {
         await switchProfile();
-        navigate("/profiles", { replace: true });
-    };
 
-    const handleSignOut = async () => {
+        navigate("/profiles", {
+            replace: true,
+        });
+    }
+
+    async function handleSignOut() {
         await logout();
-        navigate("/login", { replace: true });
-    };
+
+        navigate("/login", {
+            replace: true,
+        });
+    }
 
     const today = new Date().toLocaleDateString(LOCALE, {
         weekday: "long",
@@ -275,9 +337,89 @@ export default function Rewards() {
     });
 
     const balance = xp?.xp_balance ?? user.xp_balance ?? 0;
+
     const pendingCount = redemptions.filter(
         (entry) => entry.status === "pending"
     ).length;
+
+    let rewardContent;
+
+    if (loading) {
+        rewardContent = (
+            <SkeletonList rows={4} grid label="Loading rewards" />
+        );
+    } else if (rewards.length > 0) {
+        rewardContent = (
+            <div className="reward-grid">
+                {rewards.map((reward) => (
+                    <RewardCard
+                        key={reward.id}
+                        reward={reward}
+                        user={user}
+                        balance={balance}
+                        busy={busyId === reward.id}
+                        onEdit={openEditReward}
+                        onDelete={handleDelete}
+                        onRedeem={handleRedeem}
+                    />
+                ))}
+            </div>
+        );
+    } else {
+        rewardContent = (
+            <div className="empty">
+                <Gift />
+
+                <p className="empty-title">
+                    No rewards yet
+                </p>
+
+                <p className="empty-text">
+                    {isParent
+                        ? "Add something worth saving up for."
+                        : "A parent adds rewards you can spend XP on."}
+                </p>
+            </div>
+        );
+    }
+
+    let redemptionContent;
+
+    if (loading) {
+        redemptionContent = (
+            <SkeletonList rows={3} label="Loading redemptions" />
+        );
+    } else if (redemptions.length > 0) {
+        redemptionContent = (
+            <ul className="ledger">
+                {redemptions.map((redemption) => (
+                    <RedemptionCard
+                        key={redemption.id}
+                        redemption={redemption}
+                        user={user}
+                        busy={busyId === redemption.id}
+                        onApprove={handleApprove}
+                        onDeny={handleDeny}
+                        onFulfill={handleFulfill}
+                    />
+                ))}
+            </ul>
+        );
+    } else {
+        redemptionContent = (
+            <div className="empty">
+                <History />
+
+                <p className="empty-title">
+                    Nothing redeemed yet
+                </p>
+
+                <p className="empty-text">
+                    Redemptions show up here with what happened to them.
+                </p>
+            </div>
+        );
+    }
 
     return (
         <AppShell
@@ -288,7 +430,9 @@ export default function Rewards() {
                 color: user.avatar_color,
                 meta: roleLabel(user),
             }}
-            counts={{ rewards: isParent ? pendingCount : 0 }}
+            counts={{
+                rewards: isParent ? pendingCount : 0,
+            }}
             today={today}
             onSwitchProfile={handleSwitchProfile}
             topbarActions={
@@ -304,8 +448,13 @@ export default function Rewards() {
         >
             <header className="deck-head">
                 <div>
-                    <span className="deck-eyebrow">Reward market</span>
-                    <h1 className="deck-title">Rewards</h1>
+                    <span className="deck-eyebrow">
+                        Reward market
+                    </span>
+
+                    <h1 className="deck-title">
+                        Rewards
+                    </h1>
                 </div>
             </header>
 
@@ -326,13 +475,19 @@ export default function Rewards() {
                     <data className="wallet-amount" value={balance}>
                         {balance}
                     </data>
+
                     <span className="wallet-unit">XP</span>
-                    <p className="wallet-label">to spend</p>
+
+                    <p className="wallet-label">
+                        to spend
+                    </p>
                 </div>
 
                 <div className="wallet-level">
                     <div className="meter-label">
-                        <span className="level">Lv {xp?.level ?? 1}</span>
+                        <span className="level">
+                            Lv {xp?.level ?? 1}
+                        </span>
 
                         {xp ? (
                             <span>
@@ -368,10 +523,7 @@ export default function Rewards() {
                         <button
                             className="btn btn-primary btn-sm"
                             type="button"
-                            onClick={() => {
-                                setEditing(null);
-                                setShowForm(true);
-                            }}
+                            onClick={openNewReward}
                             disabled={loading}
                         >
                             <Plus size={18} />
@@ -380,37 +532,7 @@ export default function Rewards() {
                     )}
                 </header>
 
-                {loading ? (
-                    <SkeletonList rows={4} grid label="Loading rewards" />
-                ) : rewards.length ? (
-                    <div className="reward-grid">
-                        {rewards.map((reward) => (
-                            <RewardCard
-                                key={reward.id}
-                                reward={reward}
-                                user={user}
-                                balance={balance}
-                                busy={busyId === reward.id}
-                                onEdit={(target) => {
-                                    setEditing(target);
-                                    setShowForm(true);
-                                }}
-                                onDelete={handleDelete}
-                                onRedeem={handleRedeem}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="empty">
-                        <Gift />
-                        <p className="empty-title">No rewards yet</p>
-                        <p className="empty-text">
-                            {isParent
-                                ? "Add something worth saving up for."
-                                : "A parent adds rewards you can spend XP on."}
-                        </p>
-                    </div>
-                )}
+                {rewardContent}
             </section>
 
             <section className="tile tone-activity">
@@ -429,41 +551,13 @@ export default function Rewards() {
                     <span className="tile-rule" />
                 </header>
 
-                {loading ? (
-                    <SkeletonList rows={3} label="Loading redemptions" />
-                ) : redemptions.length ? (
-                    <ul className="ledger">
-                        {redemptions.map((redemption) => (
-                            <RedemptionCard
-                                key={redemption.id}
-                                redemption={redemption}
-                                user={user}
-                                busy={busyId === redemption.id}
-                                onApprove={handleApprove}
-                                onDeny={handleDeny}
-                                onFulfill={handleFulfill}
-                            />
-                        ))}
-                    </ul>
-                ) : (
-                    <div className="empty">
-                        <History />
-                        <p className="empty-title">Nothing redeemed yet</p>
-                        <p className="empty-text">
-                            Redemptions show up here with what happened to
-                            them.
-                        </p>
-                    </div>
-                )}
+                {redemptionContent}
             </section>
 
             {showForm && (
                 <RewardForm
                     reward={editing}
-                    onClose={() => {
-                        setShowForm(false);
-                        setEditing(null);
-                    }}
+                    onClose={closeForm}
                     onSaved={handleSaved}
                 />
             )}

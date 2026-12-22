@@ -19,42 +19,99 @@ export default function Register() {
         pin: "",
     });
 
+    const [confirmPin, setConfirmPin] = useState("");
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
 
-    const handleChange = (event) => {
-        setFormData({
-            ...formData,
-            [event.target.name]: event.target.value,
-        });
-    };
+    function handleChange(event) {
+        const name = event.target.name;
+        const value = event.target.value;
 
-    const fieldError = (name) => {
+        setFormData((previous) => ({
+            ...previous,
+            [name]: value,
+        }));
+    }
+
+    function handlePinChange(event) {
+        const pin = event.target.value
+            .replace(/[^0-9]/g, "")
+            .slice(0, PIN_LENGTH);
+
+        setFormData((previous) => ({
+            ...previous,
+            pin: pin,
+        }));
+    }
+
+    function handleConfirmPinChange(event) {
+        const pin = event.target.value
+            .replace(/[^0-9]/g, "")
+            .slice(0, PIN_LENGTH);
+
+        setConfirmPin(pin);
+    }
+
+    function fieldError(name) {
         const message = errors[name];
-        return Array.isArray(message) ? message[0] : message;
-    };
 
-    const generalError = fieldError("detail") ?? fieldError("non_field_errors");
+        if (Array.isArray(message)) {
+            return message[0];
+        }
 
-    const handleSubmit = async (event) => {
+        return message;
+    }
+
+    const generalError =
+        fieldError("detail") || fieldError("non_field_errors");
+
+    async function handleSubmit(event) {
         event.preventDefault();
+
+        if (loading) {
+            return;
+        }
+
         setErrors({});
+
+        if (formData.pin.length !== PIN_LENGTH) {
+            setErrors({
+                pin: "Your PIN must be 4 digits.",
+            });
+            return;
+        }
+
+        if (formData.pin !== confirmPin) {
+            setErrors({
+                confirmPin: "Those PINs don't match.",
+            });
+            return;
+        }
+
         setLoading(true);
 
         try {
             await register(formData);
-            navigate("/dashboard", { replace: true });
+
+            navigate("/dashboard", {
+                replace: true,
+            });
         } catch (err) {
-            const data = err.response?.data;
-            setErrors(
-                data && typeof data === "object"
-                    ? data
-                    : { detail: "Couldn't create your account. Give it another try." }
-            );
+            if (
+                err.response &&
+                err.response.data &&
+                typeof err.response.data === "object"
+            ) {
+                setErrors(err.response.data);
+            } else {
+                setErrors({
+                    detail: "Couldn't create your account. Give it another try.",
+                });
+            }
         } finally {
             setLoading(false);
         }
-    };
+    }
 
     return (
         <AuthLayout>
@@ -63,7 +120,10 @@ export default function Register() {
                 <li>Your household</li>
             </ol>
 
-            <h1 className="auth-title">Create your household login</h1>
+            <h1 className="auth-title">
+                Create your household login
+            </h1>
+
             <p className="auth-sub">
                 This is the one username and password for the whole house.
                 Everyone else gets a profile with a PIN.
@@ -79,8 +139,10 @@ export default function Register() {
                 <div className="form-row">
                     <div className="field">
                         <label className="field-label" htmlFor="reg-first">
-                            First name <span className="optional">optional</span>
+                            First name{" "}
+                            <span className="optional">optional</span>
                         </label>
+
                         <input
                             className="input"
                             id="reg-first"
@@ -93,8 +155,10 @@ export default function Register() {
 
                     <div className="field">
                         <label className="field-label" htmlFor="reg-last">
-                            Last name <span className="optional">optional</span>
+                            Last name{" "}
+                            <span className="optional">optional</span>
                         </label>
+
                         <input
                             className="input"
                             id="reg-last"
@@ -110,6 +174,7 @@ export default function Register() {
                     <label className="field-label" htmlFor="reg-username">
                         Username
                     </label>
+
                     <input
                         className="input"
                         id="reg-username"
@@ -117,12 +182,15 @@ export default function Register() {
                         autoComplete="username"
                         value={formData.username}
                         onChange={handleChange}
-                        aria-invalid={fieldError("username") ? "true" : undefined}
+                        aria-invalid={Boolean(fieldError("username"))}
                         aria-describedby={
-                            fieldError("username") ? "reg-username-error" : undefined
+                            fieldError("username")
+                                ? "reg-username-error"
+                                : undefined
                         }
                         required
                     />
+
                     {fieldError("username") && (
                         <p className="field-error" id="reg-username-error">
                             {fieldError("username")}
@@ -134,6 +202,7 @@ export default function Register() {
                     <label className="field-label" htmlFor="reg-email">
                         Email
                     </label>
+
                     <input
                         className="input"
                         id="reg-email"
@@ -142,12 +211,15 @@ export default function Register() {
                         autoComplete="email"
                         value={formData.email}
                         onChange={handleChange}
-                        aria-invalid={fieldError("email") ? "true" : undefined}
+                        aria-invalid={Boolean(fieldError("email"))}
                         aria-describedby={
-                            fieldError("email") ? "reg-email-error" : undefined
+                            fieldError("email")
+                                ? "reg-email-error"
+                                : undefined
                         }
                         required
                     />
+
                     {fieldError("email") && (
                         <p className="field-error" id="reg-email-error">
                             {fieldError("email")}
@@ -159,6 +231,7 @@ export default function Register() {
                     <label className="field-label" htmlFor="reg-password">
                         Password
                     </label>
+
                     <input
                         className="input"
                         id="reg-password"
@@ -167,10 +240,11 @@ export default function Register() {
                         autoComplete="new-password"
                         value={formData.password}
                         onChange={handleChange}
-                        aria-invalid={fieldError("password") ? "true" : undefined}
+                        aria-invalid={Boolean(fieldError("password"))}
                         aria-describedby="reg-password-hint"
                         required
                     />
+
                     {fieldError("password") ? (
                         <p className="field-error" id="reg-password-hint">
                             {fieldError("password")}
@@ -186,6 +260,7 @@ export default function Register() {
                     <label className="field-label" htmlFor="reg-pin">
                         Your profile PIN
                     </label>
+
                     <input
                         className="input code-input"
                         id="reg-pin"
@@ -195,26 +270,52 @@ export default function Register() {
                         autoComplete="off"
                         maxLength={PIN_LENGTH}
                         value={formData.pin}
-                        onChange={(event) =>
-                            setFormData({
-                                ...formData,
-                                pin: event.target.value
-                                    .replace(/\D/g, "")
-                                    .slice(0, PIN_LENGTH),
-                            })
-                        }
-                        aria-invalid={fieldError("pin") ? "true" : undefined}
+                        onChange={handlePinChange}
+                        aria-invalid={Boolean(fieldError("pin"))}
                         aria-describedby="reg-pin-hint"
                         required
                     />
+
                     {fieldError("pin") ? (
                         <p className="field-error" id="reg-pin-hint">
                             {fieldError("pin")}
                         </p>
                     ) : (
                         <p className="field-hint" id="reg-pin-hint">
-                            Four digits. It opens your own profile once the
-                            household is unlocked.
+                            Four digits used to unlock your profile.
+                        </p>
+                    )}
+                </div>
+
+                <div className="field">
+                    <label
+                        className="field-label"
+                        htmlFor="reg-confirm-pin"
+                    >
+                        Confirm PIN
+                    </label>
+
+                    <input
+                        className="input code-input"
+                        id="reg-confirm-pin"
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={PIN_LENGTH}
+                        value={confirmPin}
+                        onChange={handleConfirmPinChange}
+                        aria-invalid={Boolean(fieldError("confirmPin"))}
+                        aria-describedby={
+                            fieldError("confirmPin")
+                                ? "reg-confirm-pin-error"
+                                : undefined
+                        }
+                        required
+                    />
+
+                    {fieldError("confirmPin") && (
+                        <p className="field-error" id="reg-confirm-pin-error">
+                            {fieldError("confirmPin")}
                         </p>
                     )}
                 </div>
@@ -224,8 +325,8 @@ export default function Register() {
                     type="submit"
                     disabled={loading}
                 >
-                    <UserPlus />{" "}
-                    {loading ? "Creating account…" : "Create account"}
+                    <UserPlus />
+                    {loading ? "Creating account..." : "Create account"}
                 </button>
             </form>
 

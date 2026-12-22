@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { NavLink } from "react-router-dom";
+
 import {
     CalendarDays,
     CookingPot,
@@ -14,37 +17,9 @@ import {
     UserCog,
 } from "lucide-react";
 
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
 import BrandMark from "../components/BrandMark.jsx";
 import AccountForm from "../components/account/AccountForm.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
-
-/*
- * The destinations that have a route (see App.jsx).
- *
- * This set used to be smaller than the nav, and anything outside it
- * rendered as a dead item marked "Soon" -- because App.jsx sends an
- * unknown path to "*", which redirects home, and a link that silently
- * bounced the reader back to the dashboard reads as a bug.
- *
- * Every destination the nav lists is now routed and renders, so the set
- * covers all of them and no item is dead. The guard is kept rather than
- * deleted: it is what keeps a future nav entry from shipping as a link to
- * nowhere, and it costs one line to re-arm.
- */
-const BUILT = new Set([
-    "dashboard",
-    "missions",
-    "rewards",
-    "achievements",
-    "calendar",
-    "board",
-    "meals",
-    "lists",
-    "display",
-    "more",
-]);
 
 const NAV_GROUPS = [
     {
@@ -161,10 +136,15 @@ export default function AppShell({
     topbarActions = null,
     onSwitchProfile = null,
 }) {
-    /* The account form lives here rather than on each page: the shell is
-       on every signed-in route already, so one copy serves all of them
-       and no page has to thread a handler through. */
     const [showAccount, setShowAccount] = useState(false);
+
+    function openAccount() {
+        setShowAccount(true);
+    }
+
+    function closeAccount() {
+        setShowAccount(false);
+    }
 
     return (
         <div className="app-shell">
@@ -199,41 +179,6 @@ export default function AppShell({
                                 const Icon = item.icon;
                                 const count = counts[item.id];
 
-                                const inside = (
-                                    <>
-                                        <Icon aria-hidden="true" />
-
-                                        <span className="nav-label">
-                                            {item.label}
-                                        </span>
-
-                                        {count ? (
-                                            <span
-                                                className="nav-count"
-                                                aria-label={`${count} waiting`}
-                                            >
-                                                {count}
-                                            </span>
-                                        ) : null}
-                                    </>
-                                );
-
-                                if (!BUILT.has(item.id)) {
-                                    return (
-                                        <span
-                                            className="nav-link"
-                                            key={item.id}
-                                            data-soon="true"
-                                            title={`${item.label} — coming soon`}
-                                        >
-                                            {inside}
-                                            <span className="nav-soon">
-                                                Soon
-                                            </span>
-                                        </span>
-                                    );
-                                }
-
                                 return (
                                     <NavLink
                                         key={item.id}
@@ -242,7 +187,20 @@ export default function AppShell({
                                         title={item.label}
                                         end
                                     >
-                                        {inside}
+                                        <Icon aria-hidden="true" />
+
+                                        <span className="nav-label">
+                                            {item.label}
+                                        </span>
+
+                                        {Boolean(count) && (
+                                            <span
+                                                className="nav-count"
+                                                aria-label={`${count} waiting`}
+                                            >
+                                                {count}
+                                            </span>
+                                        )}
                                     </NavLink>
                                 );
                             })}
@@ -251,9 +209,6 @@ export default function AppShell({
                 </nav>
 
                 <div className="sidebar-footer">
-                    {/* The kitchen-tablet view. A route like any other,
-                        and gated the same way -- it just drops this
-                        chrome for a full screen read at a distance. */}
                     <NavLink
                         to="/display"
                         className="nav-link"
@@ -262,27 +217,24 @@ export default function AppShell({
                     >
                         <Monitor aria-hidden="true" />
 
-                        <span className="nav-label">Wall display</span>
+                        <span className="nav-label">
+                            Wall display
+                        </span>
                     </NavLink>
 
-                    {/* The profile editing its own details. Named for
-                        what it does rather than "Settings", which would
-                        promise a surface the app does not have. */}
                     <button
                         className="nav-link"
                         type="button"
-                        onClick={() => setShowAccount(true)}
+                        onClick={openAccount}
                         title="Your account"
                     >
                         <UserCog aria-hidden="true" />
 
-                        <span className="nav-label">Your account</span>
+                        <span className="nav-label">
+                            Your account
+                        </span>
                     </button>
 
-                    {/* Switching profiles is not signing out: it drops
-                        this profile's token and returns to the picker,
-                        with the household still unlocked. Signing out
-                        altogether is the button in the top bar. */}
                     {onSwitchProfile && (
                         <button
                             className="nav-link"
@@ -298,9 +250,6 @@ export default function AppShell({
                         </button>
                     )}
 
-                    {/* Who is signed in. A readout, not a destination:
-                        the actions on a profile are "Switch profile"
-                        above and "Sign out" in the top bar. */}
                     <div className="sidebar-member" title={member.name}>
                         <span className="xp-ring-wrap">
                             <span
@@ -348,27 +297,20 @@ export default function AppShell({
                         </span>
                     </span>
 
-                    {today ? (
+                    {today && (
                         <span className="topbar-context">
                             <CalendarClock aria-hidden="true" />
                             {today}
                         </span>
-                    ) : null}
+                    )}
 
                     <div className="topbar-actions">
-                        {/* Light or dark. First in the group and on
-                            every page, because it is the one control
-                            here that someone reaches for without having
-                            come looking for it. */}
                         <ThemeToggle />
 
-                        {/* The sidebar is hidden below 48rem, so this
-                            is the only route to the account form on a
-                            phone. */}
                         <button
                             className="btn btn-ghost btn-icon"
                             type="button"
-                            onClick={() => setShowAccount(true)}
+                            onClick={openAccount}
                             aria-label="Your account"
                             title="Your account"
                         >
@@ -403,19 +345,6 @@ export default function AppShell({
                 {TAB_ITEMS.map((item) => {
                     const Icon = item.icon;
 
-                    if (!BUILT.has(item.id)) {
-                        return (
-                            <span
-                                className="tab-link"
-                                key={item.id}
-                                data-soon="true"
-                            >
-                                <Icon aria-hidden="true" />
-                                {item.label}
-                            </span>
-                        );
-                    }
-
                     return (
                         <NavLink
                             key={item.id}
@@ -431,7 +360,7 @@ export default function AppShell({
             </nav>
 
             {showAccount && (
-                <AccountForm onClose={() => setShowAccount(false)} />
+                <AccountForm onClose={closeAccount} />
             )}
         </div>
     );

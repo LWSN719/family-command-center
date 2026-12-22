@@ -2,61 +2,82 @@ import { useState } from "react";
 import { ShieldCheck, Users, X } from "lucide-react";
 
 import { updateMemberRole } from "../../services/householdService";
-import { ROLE_LABEL, displayName, initialsFor } from "../../utils/profile";
 
-/**
- * Who is in the household, and what each of them may do.
- *
- * This exists because of a real gap: a partner who registers their own
- * account and joins with the invite code arrives as a child, which is the
- * right default -- an invite code gets passed around, and it must not
- * carry parenthood with it -- but until now there was no way to raise
- * them afterwards. The endpoint always allowed it. Nothing in the app did.
- *
- * Every rule shown here is the server's, and the server is what applies
- * them. A hidden button is a courtesy:
- *
- *   only a parent may change a role      403 parent_role_required
- *   nobody may change their own          403 self_role_change_forbidden
- *   another household's member           404, never 403
- *   the last parent cannot be demoted    409 last_parent_required
- *
- * The confirmation step is not security. It is there because promoting
- * somebody hands them approval over missions, XP and everyone's PINs, and
- * that should take two taps rather than one stray thumb.
- */
-export default function ManageMembers({ members, currentUser, onClose, onRoleChanged }) {
+import {
+    ROLE_LABEL,
+    displayName,
+    initialsFor,
+} from "../../utils/profile";
+
+export default function ManageMembers({
+    members,
+    currentUser,
+    onClose,
+    onRoleChanged,
+}) {
     const [confirming, setConfirming] = useState(null);
     const [busyId, setBusyId] = useState(null);
     const [error, setError] = useState("");
     const [done, setDone] = useState("");
 
-    const parents = members.filter((member) => member.role === "parent");
+    const parents = members.filter(
+        (member) => member.role === "parent"
+    );
 
-    const handleChange = async (member, role) => {
+    function openConfirmation(member) {
+        setError("");
+        setDone("");
+        setConfirming(member.id);
+    }
+
+    function closeConfirmation() {
+        setConfirming(null);
+    }
+
+    async function handleChange(member, role) {
+        if (busyId !== null) {
+            return;
+        }
+
         setBusyId(member.id);
         setError("");
         setDone("");
 
         try {
-            const updated = await updateMemberRole(member.id, role);
+            const updated = await updateMemberRole(
+                member.id,
+                role
+            );
+
             onRoleChanged(updated);
             setConfirming(null);
-            setDone(
-                role === "parent"
-                    ? `${displayName(updated)} is now a parent.`
-                    : `${displayName(updated)} is now a child.`
-            );
+
+            if (role === "parent") {
+                setDone(
+                    `${displayName(updated)} is now a parent.`
+                );
+            } else {
+                setDone(
+                    `${displayName(updated)} is now a child.`
+                );
+            }
         } catch (err) {
-            const data = err.response?.data ?? {};
-            setError(
-                data.detail ||
-                    "That change was refused. Nothing has changed."
-            );
+            let message =
+                "That change was refused. Nothing has changed.";
+
+            if (
+                err.response &&
+                err.response.data &&
+                err.response.data.detail
+            ) {
+                message = err.response.data.detail;
+            }
+
+            setError(message);
         } finally {
             setBusyId(null);
         }
-    };
+    }
 
     return (
         <div
@@ -67,7 +88,10 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
         >
             <div className="panel modal-panel">
                 <header className="section-head">
-                    <h2 className="section-title" id="manage-members-title">
+                    <h2
+                        className="section-title"
+                        id="manage-members-title"
+                    >
                         <Users /> Manage members
                     </h2>
 
@@ -76,7 +100,7 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        disabled={busyId != null}
+                        disabled={busyId !== null}
                     >
                         <X />
                     </button>
@@ -104,7 +128,10 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
                     {members.map((member) => {
                         const isSelf = member.id === currentUser.id;
                         const isParent = member.role === "parent";
-                        const isLastParent = isParent && parents.length < 2;
+
+                        const isLastParent =
+                            isParent && parents.length < 2;
+
                         const nextRole = isParent ? "child" : "parent";
 
                         return (
@@ -120,10 +147,10 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
                                 <div className="row-main">
                                     <p className="row-title">
                                         {displayName(member)}
+
                                         {isSelf && (
                                             <span className="row-meta">
-                                                {" "}
-                                                You
+                                                {" "}You
                                             </span>
                                         )}
                                     </p>
@@ -134,10 +161,9 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
                                             data-role={member.role}
                                         >
                                             {isParent && (
-                                                <ShieldCheck
-                                                    aria-hidden="true"
-                                                />
+                                                <ShieldCheck aria-hidden="true" />
                                             )}
+
                                             {ROLE_LABEL[member.role] ??
                                                 member.role}
                                         </span>
@@ -150,12 +176,10 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
                                         isSelf={isSelf}
                                         isParent={isParent}
                                         isLastParent={isLastParent}
-                                        disabled={busyId != null}
-                                        onClick={() => {
-                                            setError("");
-                                            setDone("");
-                                            setConfirming(member.id);
-                                        }}
+                                        disabled={busyId !== null}
+                                        onClick={() =>
+                                            openConfirmation(member)
+                                        }
                                     />
                                 </div>
 
@@ -164,7 +188,7 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
                                         member={member}
                                         nextRole={nextRole}
                                         busy={busyId === member.id}
-                                        onCancel={() => setConfirming(null)}
+                                        onCancel={closeConfirmation}
                                         onConfirm={() =>
                                             handleChange(member, nextRole)
                                         }
@@ -180,7 +204,7 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
                         className="btn btn-secondary"
                         type="button"
                         onClick={onClose}
-                        disabled={busyId != null}
+                        disabled={busyId !== null}
                     >
                         Done
                     </button>
@@ -190,13 +214,6 @@ export default function ManageMembers({ members, currentUser, onClose, onRoleCha
     );
 }
 
-/**
- * The one control on a member's row, or the reason there isn't one.
- *
- * Saying why a button is missing is worth the few words: "you cannot
- * change your own role" is a rule someone can work with, where a row that
- * is simply inert looks broken.
- */
 function RoleButton({
     member,
     isSelf,
@@ -206,11 +223,19 @@ function RoleButton({
     onClick,
 }) {
     if (isSelf) {
-        return <span className="row-meta">Your own role</span>;
+        return (
+            <span className="row-meta">
+                Your own role
+            </span>
+        );
     }
 
     if (isLastParent) {
-        return <span className="row-meta">The only parent</span>;
+        return (
+            <span className="row-meta">
+                The only parent
+            </span>
+        );
     }
 
     return (
@@ -221,20 +246,39 @@ function RoleButton({
             disabled={disabled}
         >
             {isParent ? "Make a child" : "Make a parent"}
-            <span className="sr-only"> — {displayName(member)}</span>
+
+            <span className="sr-only">
+                {" "}— {displayName(member)}
+            </span>
         </button>
     );
 }
 
-function ConfirmRoleChange({ member, nextRole, busy, onCancel, onConfirm }) {
+function ConfirmRoleChange({
+    member,
+    nextRole,
+    busy,
+    onCancel,
+    onConfirm,
+}) {
     const name = displayName(member);
+
+    let message = `Make ${name} a child again?`;
+    let buttonText = "Yes, change";
+
+    if (nextRole === "parent") {
+        message = `Give ${name} parent access?`;
+        buttonText = "Yes, promote";
+    }
+
+    if (busy) {
+        buttonText = "Saving...";
+    }
 
     return (
         <span className="confirm-inline">
             <span className="confirm-text">
-                {nextRole === "parent"
-                    ? `Give ${name} parent access?`
-                    : `Make ${name} a child again?`}
+                {message}
             </span>
 
             <button
@@ -252,11 +296,7 @@ function ConfirmRoleChange({ member, nextRole, busy, onCancel, onConfirm }) {
                 onClick={onConfirm}
                 disabled={busy}
             >
-                {busy
-                    ? "Saving…"
-                    : nextRole === "parent"
-                      ? "Yes, promote"
-                      : "Yes, change"}
+                {buttonText}
             </button>
         </span>
     );

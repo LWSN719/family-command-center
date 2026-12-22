@@ -7,21 +7,6 @@ const STATUS_LABELS = {
     fulfilled: "Fulfilled",
 };
 
-/**
- * One redemption in the queue.
- *
- * Renders as a row in the .ledger -- a statement of account. Cards
- * would be identical boxes repeating the same four fields; a ledger
- * aligns the amounts so a column of them can actually be read.
- *
- * Status color comes from .status[data-status], which already covers all
- * four of this model's values, so the label is never color alone.
- *
- * Parent-only actions mirror reward_app/views.py:
- *   approve   pending only
- *   deny      pending or approved (Redemption.is_refundable) -- refunds XP
- *   fulfill   approved only
- */
 export default function RedemptionCard({
     redemption,
     user,
@@ -34,19 +19,24 @@ export default function RedemptionCard({
     const isPending = redemption.status === "pending";
     const isApproved = redemption.status === "approved";
 
-    const requestedAt = redemption.requested_at
-        ? new Date(redemption.requested_at).toLocaleString(undefined, {
-              month: "short",
-              day: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-          })
-        : "";
+    let requestedAt = "";
 
-    const who =
-        redemption.member === user.id
-            ? "You"
-            : (redemption.member_name ?? `Member #${redemption.member}`);
+    if (redemption.requested_at) {
+        requestedAt = new Date(
+            redemption.requested_at
+        ).toLocaleString(undefined, {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+        });
+    }
+
+    let who = redemption.member_name ?? `Member #${redemption.member}`;
+
+    if (redemption.member === user.id) {
+        who = "You";
+    }
 
     return (
         <li>
@@ -56,12 +46,16 @@ export default function RedemptionCard({
                 </span>
 
                 <div className="ledger-main">
-                    <p className="ledger-title">{redemption.reward_name}</p>
+                    <p className="ledger-title">
+                        {redemption.reward_name}
+                    </p>
 
                     <p className="ledger-meta">
                         {who}
-                        {requestedAt ? ` · ${requestedAt}` : ""}
-                        {redemption.note ? ` · “${redemption.note}”` : ""}
+
+                        {requestedAt && ` · ${requestedAt}`}
+
+                        {redemption.note && ` · “${redemption.note}”`}
                     </p>
                 </div>
 
@@ -73,7 +67,10 @@ export default function RedemptionCard({
                         −{redemption.xp_spent}
                     </data>
 
-                    <span className="status" data-status={redemption.status}>
+                    <span
+                        className="status"
+                        data-status={redemption.status}
+                    >
                         {STATUS_LABELS[redemption.status] ?? redemption.status}
                     </span>
                 </div>

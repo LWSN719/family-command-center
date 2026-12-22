@@ -1,18 +1,5 @@
 import { Coins, Gift, Pencil, Trash2 } from "lucide-react";
 
-/**
- * One item on the rewards shelf.
- *
- * Uses the classes rewards.css already defines for this exact card --
- * .reward with data-affordable / data-available, .price-tag, .reward-foot
- * -- so a reward looks the same here as on the dashboard and the wall
- * display.
- *
- * Every rule below is cosmetic. The API decides what is actually allowed:
- * a child POSTing to a parent-only route gets a 403, and redeeming
- * something unaffordable or out of stock is refused server-side in the
- * same transaction that would have debited the XP.
- */
 export default function RewardCard({
     reward,
     user,
@@ -24,26 +11,51 @@ export default function RewardCard({
 }) {
     const isParent = user.role === "parent";
 
-    // stock: null means unlimited, 0 means out of stock.
     const inStock = reward.stock === null || reward.stock > 0;
-    const available = reward.is_available ?? (reward.is_active && inStock);
 
-    // The serializer computes affordability per caller; fall back to the
-    // balance we hold in case the field is missing from an older payload.
-    const affordable = reward.affordable_for_me ?? balance >= reward.xp_cost;
-    const shortfall = Math.max(0, reward.xp_cost - balance);
+    const available =
+        reward.is_available ?? (reward.is_active && inStock);
+
+    const affordable =
+        reward.affordable_for_me ?? (balance >= reward.xp_cost);
+
+    const shortfall = Math.max(
+        0,
+        reward.xp_cost - balance
+    );
 
     const canRedeem = available && affordable && !busy;
 
-    const redeemLabel = !reward.is_active
-        ? "Unavailable"
-        : !inStock
-          ? "Out of stock"
-          : !affordable
-            ? "Not enough XP"
-            : busy
-              ? "Redeeming…"
-              : "Redeem";
+    let redeemLabel = "Redeem";
+
+    if (!reward.is_active) {
+        redeemLabel = "Unavailable";
+    } else if (!inStock) {
+        redeemLabel = "Out of stock";
+    } else if (!affordable) {
+        redeemLabel = "Not enough XP";
+    } else if (busy) {
+        redeemLabel = "Redeeming...";
+    }
+
+    let stockLabel = "In stock";
+
+    if (reward.stock === 0) {
+        stockLabel = "Sold out";
+    } else if (reward.stock !== null) {
+        stockLabel = `${reward.stock} left`;
+    }
+
+    const lowStock =
+        reward.stock !== null && reward.stock <= 2;
+
+    let rewardMessage = "";
+
+    if (!affordable && available) {
+        rewardMessage = `${shortfall} short`;
+    } else if (reward.requires_approval) {
+        rewardMessage = "Needs approval";
+    }
 
     return (
         <article
@@ -52,50 +64,47 @@ export default function RewardCard({
             data-available={available ? "true" : "false"}
         >
             <div className="reward-top">
-                <span className="reward-icon" aria-hidden="true">
+                <span
+                    className="reward-icon"
+                    aria-hidden="true"
+                >
                     {reward.icon ? reward.icon : <Gift />}
                 </span>
 
                 <span
                     className="reward-stock"
-                    data-low={
-                        reward.stock !== null && reward.stock <= 2
-                            ? "true"
-                            : undefined
-                    }
+                    data-low={lowStock ? "true" : undefined}
                 >
-                    {reward.stock === null
-                        ? "In stock"
-                        : reward.stock === 0
-                          ? "Sold out"
-                          : `${reward.stock} left`}
+                    {stockLabel}
                 </span>
             </div>
 
-            <h3 className="reward-name">{reward.name}</h3>
+            <h3 className="reward-name">
+                {reward.name}
+            </h3>
 
             {reward.description && (
-                <p className="reward-desc">{reward.description}</p>
+                <p className="reward-desc">
+                    {reward.description}
+                </p>
             )}
 
             <div className="reward-foot">
-                <data className="price-tag" value={reward.xp_cost}>
+                <data
+                    className="price-tag"
+                    value={reward.xp_cost}
+                >
                     {reward.xp_cost}
                 </data>
 
-                {!affordable && available ? (
+                {rewardMessage && (
                     <span className="reward-shortfall">
-                        {shortfall} short
+                        {rewardMessage}
                     </span>
-                ) : reward.requires_approval ? (
-                    <span className="reward-shortfall">Needs approval</span>
-                ) : null}
+                )}
             </div>
 
             <div className="btn-row">
-                {/* Anyone with XP can spend it, parents included -- that is
-                    what the API allows, and a parent saving up for
-                    something is a normal thing in a family. */}
                 <button
                     className="btn btn-primary btn-block"
                     type="button"

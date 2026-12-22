@@ -3,18 +3,6 @@ import { Gift, X } from "lucide-react";
 
 import { createReward, updateReward } from "../../services/rewardService";
 
-/**
- * Create or edit a reward. Parents only -- the API enforces that too.
- *
- * `reward` absent means "create"; passing one switches to edit and PATCHes
- * only what changed.
- *
- * Two fields need care because the API's types are narrower than an
- * <input>'s string:
- *   xp_cost  a positive integer, 1..100000 (reward_app.models.MAX_XP_COST)
- *   stock    null means unlimited, 0 means out of stock -- so an empty
- *            field has to become null, not 0 or "".
- */
 const MAX_XP_COST = 100000;
 
 export default function RewardForm({ reward = null, onClose, onSaved }) {
@@ -94,7 +82,6 @@ export default function RewardForm({ reward = null, onClose, onSaved }) {
             if (data.detail) {
                 setError(data.detail);
             } else if (typeof data === "object") {
-                // DRF field errors, e.g. { xp_cost: ["Ensure this value ..."] }
                 setFieldErrors(data);
                 if (!Object.keys(data).length) {
                     setError("Couldn't save this reward.");

@@ -14,28 +14,47 @@ export default function Login() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
-    const handleSubmit = async (event) => {
+    async function handleSubmit(event) {
         event.preventDefault();
+
+        if (loading) {
+            return;
+        }
+
         setError("");
         setLoading(true);
 
         try {
-            // Step one only: this unlocks the household and lands on the
-            // profile picker. Nobody is signed in as anybody yet.
-            await loginHousehold({ username, password });
-            navigate("/profiles", { replace: true });
+            await loginHousehold({
+                username: username,
+                password: password,
+            });
+
+            navigate("/profiles", {
+                replace: true,
+            });
         } catch (err) {
-            setError(
-                err.response?.data?.detail ?? "That didn't work. Check your username and password."
-            );
+            let message =
+                "That didn't work. Check your username and password.";
+
+            if (
+                err.response &&
+                err.response.data &&
+                err.response.data.detail
+            ) {
+                message = err.response.data.detail;
+            }
+
+            setError(message);
         } finally {
             setLoading(false);
         }
-    };
+    }
 
     return (
         <AuthLayout>
             <h1 className="auth-title">Welcome back</h1>
+
             <p className="auth-sub">
                 Sign in to your household, then pick your profile.
             </p>
@@ -51,13 +70,14 @@ export default function Login() {
                     <label className="field-label" htmlFor="login-username">
                         Household username
                     </label>
+
                     <input
                         className="input"
                         id="login-username"
                         autoComplete="username"
                         value={username}
                         onChange={(event) => setUsername(event.target.value)}
-                        aria-invalid={error ? "true" : undefined}
+                        aria-invalid={Boolean(error)}
                         required
                     />
                 </div>
@@ -66,6 +86,7 @@ export default function Login() {
                     <label className="field-label" htmlFor="login-password">
                         Household password
                     </label>
+
                     <input
                         className="input"
                         id="login-password"
@@ -73,7 +94,7 @@ export default function Login() {
                         autoComplete="current-password"
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
-                        aria-invalid={error ? "true" : undefined}
+                        aria-invalid={Boolean(error)}
                         required
                     />
                 </div>
@@ -83,7 +104,8 @@ export default function Login() {
                     type="submit"
                     disabled={loading}
                 >
-                    <LogIn /> {loading ? "Signing in…" : "Sign in"}
+                    <LogIn />
+                    {loading ? "Signing in..." : "Sign in"}
                 </button>
             </form>
 

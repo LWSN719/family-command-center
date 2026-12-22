@@ -14,29 +14,9 @@ import {
     getLists,
     setListItemDone,
 } from "../services/listService";
+
 import { listOf, readError } from "../utils/collections";
 
-/**
- * The shopping list: a shared checklist, and as little else as possible.
- *
- * The whole page is one job -- type a thing, press Enter, check it off in
- * the shop -- so the add box is the first thing under the heading and the
- * only thing it asks for is a name. The model has `quantity` and `notes`
- * and the API still accepts both; an item that already carries a quantity
- * shows it. Nothing here makes anyone fill them in to buy milk.
- *
- * Two permissions, and they are not the usual split:
- *
- *   the list      parent-only. Creating, renaming and deleting a whole
- *                 list goes through ParentWritesViewSet.
- *   its items     EVERY member -- adding, ticking, un-ticking, removing.
- *                 ListItemViewSet deliberately does not inherit the
- *                 parent rule, because ticking things off is the job.
- *
- * "Clear collected" is therefore open to everyone too: it is a handful of
- * the same DELETE that each row's own bin already does, so hiding it from
- * a child would be a control the API does not have and does not want.
- */
 export default function Lists() {
     const { user } = useAuth();
     const isParent = user.role === "parent";
@@ -58,34 +38,58 @@ export default function Lists() {
     const [showForm, setShowForm] = useState(false);
     const [editingList, setEditingList] = useState(null);
 
+    const mutationBusy =
+        adding || clearing || busyId !== null;
+
+    const controlsDisabled = mutationBusy || itemsLoading;
+
     useEffect(() => {
         let cancelled = false;
 
-        const load = async () => {
+        async function loadLists() {
             setLoading(true);
             setError("");
 
             try {
                 const data = listOf(await getLists());
-                if (cancelled) return;
+
+                if (cancelled) {
+                    return;
+                }
 
                 setLists(data);
-                setSelectedId((previous) =>
-                    previous && data.some((entry) => entry.id === previous)
-                        ? previous
-                        : (data[0]?.id ?? null)
-                );
+
+                setSelectedId((previous) => {
+                    const exists = data.some(
+                        (entry) => entry.id === previous
+                    );
+
+                    if (previous && exists) {
+                        return previous;
+                    }
+
+                    if (data.length > 0) {
+                        return data[0].id;
+                    }
+
+                    return null;
+                });
             } catch (err) {
                 if (!cancelled) {
-                    setError(readError(err, "Couldn't load your lists."));
+                    setError(
+                        readError(err, "Couldn't load your lists.")
+                    );
+
                     setLists([]);
                 }
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
-        };
+        }
 
-        load();
+        loadLists();
 
         return () => {
             cancelled = true;
@@ -95,9 +99,10 @@ export default function Lists() {
     useEffect(() => {
         let cancelled = false;
 
-        const load = async () => {
+        async function loadItems() {
             if (selectedId == null) {
                 setItems([]);
+                setItemsLoading(false);
                 return;
             }
 
@@ -105,219 +110,320 @@ export default function Lists() {
             setError("");
 
             try {
-                const data = listOf(await getListItems(selectedId));
-                if (!cancelled) setItems(data);
+                const data = listOf(
+                    await getListItems(selectedId)
+                );
+
+                if (!cancelled) {
+                    setItems(data);
+                }
             } catch (err) {
                 if (!cancelled) {
-                    setError(readError(err, "Couldn't load this list."));
+                    setError(
+                        readError(err, "Couldn't load this list.")
+                    );
+
                     setItems([]);
                 }
             } finally {
-                if (!cancelled) setItemsLoading(false);
+                if (!cancelled) {
+                    setItemsLoading(false);
+                }
             }
-        };
+        }
 
-        load();
+        loadItems();
 
         return () => {
             cancelled = true;
         };
     }, [selectedId]);
 
-    const selected = lists.find((entry) => entry.id === selectedId) ?? null;
+    const selected = lists.find(
+        (entry) => entry.id === selectedId
+    ) ?? null;
 
-    /** Keep the switcher's counts in step with the rows on screen. */
-    const applyItems = (updater) => {
-        setItems((previous) => {
-            const next = updater(previous);
+    function applyItems(updatedItems) {
+        setItems(updatedItems);
 
-            setLists((entries) =>
-                entries.map((entry) =>
-                    entry.id === selectedId
-                        ? {
-                              ...entry,
-                              item_count: next.length,
-                              done_count: next.filter((row) => row.is_done)
-                                  .length,
-                          }
-                        : entry
-                )
-            );
+        const doneCount = updatedItems.filter(
+            (item) => item.is_done
+        ).length;
 
-            return next;
-        });
-    };
+        setLists((previous) =>
+            previous.map((entry) => {
+                if (entry.id === selectedId) {
+                    return {
+                        ...entry,
+                        item_count: updatedItems.length,
+                        done_count: doneCount,
+                    };
+                }
 
-    // --- the checklist --------------------------------------------------
+                return entry;
+            })
+        );
+    }
 
-    const handleAdd = async (event) => {
+    async function handleAdd(event) {
         event.preventDefault();
 
         const name = newItem.trim();
-        if (!name || selectedId == null || adding) return;
 
-        /* Clear the box first. Someone adding a week's shopping types the
-           next thing while this one is still in flight, and a box that
-           only empties on the response eats what they typed. */
+        if (!name || selectedId == null || controlsDisabled) {
+            return;
+        }
+
         setNewItem("");
         setAdding(true);
         setError("");
         setNotice("");
 
         try {
-            const created = await addListItem(selectedId, { name });
-            applyItems((previous) => [...previous, created]);
+            const created = await addListItem(selectedId, {
+                name: name,
+            });
+
+            applyItems([...items, created]);
         } catch (err) {
-            setNewItem(name);
-            setError(readError(err, "Couldn't add that item."));
+            setNewItem((previous) => previous || name);
+
+            setError(
+                readError(err, "Couldn't add that item.")
+            );
         } finally {
             setAdding(false);
         }
-    };
+    }
 
-    const handleToggle = async (item) => {
-        const next = !item.is_done;
+    async function handleToggle(item) {
+        if (controlsDisabled) {
+            return;
+        }
+
+        const nextStatus = !item.is_done;
+        const originalItems = items;
 
         setBusyId(item.id);
         setError("");
 
-        /* Flip the box now rather than when the server answers. A list is
-           ticked off a few items at a time, often on a phone in a shop,
-           and a checkbox that does not move for a round trip reads as
-           broken -- so people tap it again. The server's row replaces
-           this one a moment later, and a failure puts it back, so the
-           optimism is never load-bearing: `done_by` and `done_at` are
-           still only ever what the server stamped. */
-        applyItems((previous) =>
-            previous.map((entry) =>
-                entry.id === item.id ? { ...entry, is_done: next } : entry
-            )
-        );
+        const updatedItems = items.map((entry) => {
+            if (entry.id === item.id) {
+                return {
+                    ...entry,
+                    is_done: nextStatus,
+                };
+            }
+
+            return entry;
+        });
+
+        applyItems(updatedItems);
 
         try {
-            const updated = await setListItemDone(item.id, next);
-            applyItems((previous) =>
-                previous.map((entry) =>
-                    entry.id === updated.id ? updated : entry
-                )
+            const updated = await setListItemDone(
+                item.id,
+                nextStatus
             );
+
+            const confirmedItems = updatedItems.map((entry) => {
+                if (entry.id === updated.id) {
+                    return updated;
+                }
+
+                return entry;
+            });
+
+            applyItems(confirmedItems);
         } catch (err) {
-            /* Put the tick back, and nothing else. Replacing the whole
-               row with the snapshot taken at tap time would also undo a
-               change that arrived from another phone meanwhile. */
-            applyItems((previous) =>
-                previous.map((entry) =>
-                    entry.id === item.id
-                        ? { ...entry, is_done: item.is_done }
-                        : entry
-                )
+            applyItems(originalItems);
+
+            setError(
+                readError(err, "Couldn't update that item.")
             );
-            setError(readError(err, "Couldn't update that item."));
         } finally {
             setBusyId(null);
         }
-    };
+    }
 
-    const handleRemoveItem = async (item) => {
+    async function handleRemoveItem(item) {
+        if (controlsDisabled) {
+            return;
+        }
+
         setBusyId(item.id);
         setError("");
 
         try {
             await deleteListItem(item.id);
-            applyItems((previous) =>
-                previous.filter((entry) => entry.id !== item.id)
+
+            const remaining = items.filter(
+                (entry) => entry.id !== item.id
             );
+
+            applyItems(remaining);
         } catch (err) {
-            setError(readError(err, "Couldn't remove that item."));
+            setError(
+                readError(err, "Couldn't remove that item.")
+            );
         } finally {
             setBusyId(null);
         }
-    };
+    }
 
-    const handleClearCollected = async (collected) => {
-        if (!collected.length || clearing) return;
+    async function handleClearCollected(collected) {
+        if (collected.length === 0 || controlsDisabled) {
+            return;
+        }
 
         setClearing(true);
         setError("");
         setNotice("");
 
-        /* There is no bulk endpoint, and inventing one for this would be a
-           backend change to save a few requests. allSettled instead, so a
-           single failure clears everything that did go, rather than
-           leaving the screen disagreeing with the database. */
-        const results = await Promise.allSettled(
-            collected.map((item) => deleteListItem(item.id))
-        );
-
-        const gone = new Set(
-            collected
-                .filter((_, index) => results[index].status === "fulfilled")
-                .map((item) => item.id)
-        );
-
-        applyItems((previous) =>
-            previous.filter((entry) => !gone.has(entry.id))
-        );
-
-        const failed = collected.length - gone.size;
-        if (failed) {
-            setError(
-                failed === 1
-                    ? "One item couldn't be cleared. It's still on the list."
-                    : `${failed} items couldn't be cleared. They're still on the list.`
+        try {
+            const requests = collected.map(
+                (item) => deleteListItem(item.id)
             );
+
+            const results = await Promise.allSettled(requests);
+
+            const deletedIds = [];
+
+            for (let i = 0; i < results.length; i++) {
+                if (results[i].status === "fulfilled") {
+                    deletedIds.push(collected[i].id);
+                }
+            }
+
+            const remaining = items.filter(
+                (entry) => !deletedIds.includes(entry.id)
+            );
+
+            applyItems(remaining);
+
+            const failed = collected.length - deletedIds.length;
+
+            if (failed === 1) {
+                setError(
+                    "One item couldn't be cleared. It's still on the list."
+                );
+            } else if (failed > 1) {
+                setError(
+                    `${failed} items couldn't be cleared. They're still on the list.`
+                );
+            }
+        } catch (err) {
+            setError(
+                readError(err, "Couldn't clear collected items.")
+            );
+        } finally {
+            setClearing(false);
         }
+    }
 
-        setClearing(false);
-    };
+    function handleListSaved(saved) {
+        setLists((previous) => {
+            const exists = previous.some(
+                (entry) => entry.id === saved.id
+            );
 
-    // --- the lists themselves (parent-only) -----------------------------
+            if (exists) {
+                return previous.map((entry) => {
+                    if (entry.id === saved.id) {
+                        return {
+                            ...entry,
+                            ...saved,
+                        };
+                    }
 
-    const handleListSaved = (saved) => {
-        setLists((previous) =>
-            previous.some((entry) => entry.id === saved.id)
-                ? previous.map((entry) =>
-                      entry.id === saved.id ? { ...entry, ...saved } : entry
-                  )
-                : [...previous, saved]
-        );
+                    return entry;
+                });
+            }
+
+            return [...previous, saved];
+        });
+
         setSelectedId(saved.id);
         setError("");
         setNotice(`Saved “${saved.name}”.`);
-    };
+    }
 
-    const handleDeleteList = async (list) => {
+    async function handleDeleteList(list) {
+        if (controlsDisabled) {
+            return;
+        }
+
         setBusyId(`list-${list.id}`);
         setError("");
         setNotice("");
 
         try {
             await deleteList(list.id);
-            const remaining = lists.filter((entry) => entry.id !== list.id);
+
+            const remaining = lists.filter(
+                (entry) => entry.id !== list.id
+            );
+
             setLists(remaining);
+
             if (selectedId === list.id) {
-                setSelectedId(remaining[0]?.id ?? null);
+                if (remaining.length > 0) {
+                    setSelectedId(remaining[0].id);
+                } else {
+                    setSelectedId(null);
+                }
             }
+
             setNotice(`Deleted “${list.name}”.`);
         } catch (err) {
-            setError(readError(err, "Couldn't delete this list."));
+            setError(
+                readError(err, "Couldn't delete this list.")
+            );
         } finally {
             setBusyId(null);
         }
-    };
+    }
 
-    /* Outstanding first, collected underneath. The API orders the same way
-       (ListItem.Meta.ordering starts with is_done), but splitting here as
-       well is what makes a tick move the row immediately rather than at
-       the next reload. */
-    const outstanding = items.filter((item) => !item.is_done);
-    const collected = items.filter((item) => item.is_done);
+    function openNewList() {
+        setEditingList(null);
+        setShowForm(true);
+    }
+
+    function openEditList(list) {
+        setEditingList(list);
+        setShowForm(true);
+    }
+
+    function closeForm() {
+        setShowForm(false);
+        setEditingList(null);
+    }
+
+    function selectList(listId) {
+        if (mutationBusy || selectedId === listId) {
+            return;
+        }
+
+        setItems([]);
+        setItemsLoading(true);
+        setSelectedId(listId);
+    }
+
+    const outstanding = items.filter(
+        (item) => !item.is_done
+    );
+
+    const collected = items.filter(
+        (item) => item.is_done
+    );
 
     return (
         <PageShell
             eyebrow="Household lists"
             title="Shopping lists"
-            counts={{ lists: outstanding.length }}
+            counts={{
+                lists: outstanding.length,
+            }}
             actions={
                 isParent ? (
                     <div className="btn-row">
@@ -326,10 +432,8 @@ export default function Lists() {
                                 <button
                                     className="btn btn-ghost btn-icon"
                                     type="button"
-                                    onClick={() => {
-                                        setEditingList(selected);
-                                        setShowForm(true);
-                                    }}
+                                    onClick={() => openEditList(selected)}
+                                    disabled={controlsDisabled}
                                     aria-label={`Rename ${selected.name}`}
                                     title="Rename this list"
                                 >
@@ -340,9 +444,7 @@ export default function Lists() {
                                     className="btn btn-ghost btn-icon"
                                     type="button"
                                     onClick={() => handleDeleteList(selected)}
-                                    disabled={
-                                        busyId === `list-${selected.id}`
-                                    }
+                                    disabled={controlsDisabled}
                                     aria-label={`Delete ${selected.name}`}
                                     title="Delete this list"
                                 >
@@ -354,11 +456,8 @@ export default function Lists() {
                         <button
                             className="btn btn-primary"
                             type="button"
-                            onClick={() => {
-                                setEditingList(null);
-                                setShowForm(true);
-                            }}
-                            disabled={loading}
+                            onClick={openNewList}
+                            disabled={loading || controlsDisabled}
                         >
                             <Plus size={16} />
                             New list
@@ -384,7 +483,11 @@ export default function Lists() {
             ) : !selected ? (
                 <div className="empty">
                     <ShoppingCart />
-                    <p className="empty-title">No lists yet</p>
+
+                    <p className="empty-title">
+                        No lists yet
+                    </p>
+
                     <p className="empty-text">
                         {isParent
                             ? "Start one and everybody can add to it."
@@ -395,10 +498,7 @@ export default function Lists() {
                         <button
                             className="btn btn-primary btn-sm"
                             type="button"
-                            onClick={() => {
-                                setEditingList(null);
-                                setShowForm(true);
-                            }}
+                            onClick={openNewList}
                         >
                             <Plus size={16} />
                             Start a list
@@ -407,7 +507,6 @@ export default function Lists() {
                 </div>
             ) : (
                 <>
-                    {/* Only worth drawing when there is a choice to make. */}
                     {lists.length > 1 && (
                         <div
                             className="tabs tone-lists"
@@ -427,9 +526,11 @@ export default function Lists() {
                                         type="button"
                                         role="tab"
                                         aria-selected={list.id === selectedId}
-                                        onClick={() => setSelectedId(list.id)}
+                                        onClick={() => selectList(list.id)}
+                                        disabled={mutationBusy}
                                     >
                                         {list.name}
+
                                         {open > 0 && (
                                             <span className="tab-count">
                                                 {open}
@@ -458,10 +559,10 @@ export default function Lists() {
                         </header>
 
                         <div className="panel">
-                            {/* The point of the page. First thing in the
-                                box, submits on Enter, asks for a name and
-                                nothing else. */}
-                            <form className="list-add" onSubmit={handleAdd}>
+                            <form
+                                className="list-add"
+                                onSubmit={handleAdd}
+                            >
                                 <label
                                     className="sr-only"
                                     htmlFor="list-new-item"
@@ -486,7 +587,10 @@ export default function Lists() {
                                 <button
                                     className="btn btn-primary"
                                     type="submit"
-                                    disabled={!newItem.trim()}
+                                    disabled={
+                                        !newItem.trim() ||
+                                        controlsDisabled
+                                    }
                                 >
                                     <Plus size={18} />
                                     Add
@@ -508,7 +612,7 @@ export default function Lists() {
                                                 <ChecklistItem
                                                     key={item.id}
                                                     item={item}
-                                                    busy={busyId === item.id}
+                                                    busy={controlsDisabled}
                                                     onToggle={handleToggle}
                                                     onRemove={handleRemoveItem}
                                                 />
@@ -520,9 +624,11 @@ export default function Lists() {
                                         <div className="panel-body">
                                             <div className="empty">
                                                 <ShoppingCart />
+
                                                 <p className="empty-title">
                                                     Nothing on this list
                                                 </p>
+
                                                 <p className="empty-text">
                                                     Type the first thing
                                                     above. Anyone in the
@@ -537,9 +643,11 @@ export default function Lists() {
                                             <div className="panel-body">
                                                 <div className="empty">
                                                     <ShoppingCart />
+
                                                     <p className="empty-title">
                                                         All collected
                                                     </p>
+
                                                     <p className="empty-text">
                                                         Everything on this
                                                         list is in the cart.
@@ -564,11 +672,12 @@ export default function Lists() {
                                                             collected
                                                         )
                                                     }
-                                                    disabled={clearing}
+                                                    disabled={controlsDisabled}
                                                 >
                                                     <Trash2 size={15} />
+
                                                     {clearing
-                                                        ? "Clearing…"
+                                                        ? "Clearing..."
                                                         : "Clear collected"}
                                                 </button>
                                             </div>
@@ -578,13 +687,9 @@ export default function Lists() {
                                                     <ChecklistItem
                                                         key={item.id}
                                                         item={item}
-                                                        busy={
-                                                            busyId === item.id
-                                                        }
+                                                        busy={controlsDisabled}
                                                         onToggle={handleToggle}
-                                                        onRemove={
-                                                            handleRemoveItem
-                                                        }
+                                                        onRemove={handleRemoveItem}
                                                     />
                                                 ))}
                                             </ul>
@@ -600,10 +705,7 @@ export default function Lists() {
             {showForm && (
                 <ListForm
                     list={editingList}
-                    onClose={() => {
-                        setShowForm(false);
-                        setEditingList(null);
-                    }}
+                    onClose={closeForm}
                     onSaved={handleListSaved}
                 />
             )}
@@ -611,15 +713,6 @@ export default function Lists() {
     );
 }
 
-/**
- * One line on the list.
- *
- * The whole label is the hit target, not just the box, because this is
- * tapped one-handed while pushing a cart. `done_by_name` comes back
- * from the server on the transition, so the credit beside a collected
- * item is recorded fact rather than an assumption that it was whoever
- * happens to be looking.
- */
 function ChecklistItem({ item, busy, onToggle, onRemove }) {
     return (
         <li className="check-item" data-done={String(item.is_done)}>
@@ -638,7 +731,9 @@ function ChecklistItem({ item, busy, onToggle, onRemove }) {
             </label>
 
             {item.is_done && item.done_by_name && (
-                <span className="check-item-meta">{item.done_by_name}</span>
+                <span className="check-item-meta">
+                    {item.done_by_name}
+                </span>
             )}
 
             <button

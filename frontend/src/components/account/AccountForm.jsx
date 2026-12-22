@@ -2,25 +2,11 @@ import { useState } from "react";
 import { Check, UserCog, X } from "lucide-react";
 
 import { useAuth } from "../../context/useAuth";
-import { AVATAR_COLORS, initialsFor, roleLabel } from "../../utils/profile";
-
-/**
- * The active profile editing its own details.
- *
- * Everything here goes through PATCH /api/auth/me/, which resolves to
- * request.user and takes no id -- there is no way to aim it at another
- * member, from this form or from the console. The four fields below are
- * exactly what UserSerializer leaves writable; username, role, household,
- * xp_total and xp_balance are read-only there, which is why they are
- * shown as facts rather than inputs.
- *
- * Parents and children get the same form. That is not an oversight: the
- * endpoint makes no role distinction for a profile editing itself, and a
- * frontend-only difference would be decoration rather than a control.
- */
-
-/** Whitespace-normalised, so " Maya " and "Maya" are not a change. */
-const tidy = (value) => value.trim();
+import {
+    AVATAR_COLORS,
+    initialsFor,
+    roleLabel,
+} from "../../utils/profile";
 
 export default function AccountForm({ onClose }) {
     const { user, updateAccount } = useAuth();
@@ -38,47 +24,63 @@ export default function AccountForm({ onClose }) {
     const [fieldErrors, setFieldErrors] = useState({});
     const [saved, setSaved] = useState(false);
 
-    const dirty = Object.keys(initial).some(
-        (key) => tidy(form[key]) !== tidy(initial[key])
-    );
+    let dirty = false;
 
-    const handleChange = (event) => {
-        const { name, value } = event.target;
+    for (const key in initial) {
+        if (form[key].trim() !== initial[key].trim()) {
+            dirty = true;
+            break;
+        }
+    }
 
-        setForm((previous) => ({ ...previous, [name]: value }));
+    function handleChange(event) {
+        const name = event.target.name;
+        const value = event.target.value;
 
-        // A fresh edit retires the last outcome: a stale "Saved" next to
-        // changed text is a lie, and a stale field error is noise.
-        setFieldErrors((previous) =>
-            previous[name] ? { ...previous, [name]: undefined } : previous
-        );
+        setForm((previous) => ({
+            ...previous,
+            [name]: value,
+        }));
+
+        setFieldErrors((previous) => ({
+            ...previous,
+            [name]: undefined,
+        }));
+
         setSaved(false);
         setError("");
-    };
+    }
 
-    const validate = () => {
+    function validate() {
         const problems = {};
 
-        if (!tidy(form.first_name)) {
+        if (!form.first_name.trim()) {
             problems.first_name = "Enter a first name.";
         }
 
-        // Shape only. The backend's EmailField is the real check; this
-        // just saves a round trip on an obvious typo.
-        if (tidy(form.email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(tidy(form.email))) {
+        const email = form.email.trim();
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (email && !emailPattern.test(email)) {
             problems.email = "That email address doesn't look right.";
         }
 
         return problems;
-    };
+    }
 
-    const handleSubmit = async (event) => {
+    async function handleSubmit(event) {
         event.preventDefault();
+
+        if (loading) {
+            return;
+        }
+
         setError("");
         setSaved(false);
 
         const problems = validate();
-        if (Object.keys(problems).length) {
+
+        if (Object.keys(problems).length > 0) {
             setFieldErrors(problems);
             return;
         }
@@ -88,43 +90,47 @@ export default function AccountForm({ onClose }) {
 
         try {
             await updateAccount({
-                first_name: tidy(form.first_name),
-                last_name: tidy(form.last_name),
-                email: tidy(form.email),
+                first_name: form.first_name.trim(),
+                last_name: form.last_name.trim(),
+                email: form.email.trim(),
                 avatar_color: form.avatar_color,
             });
 
-            // Left open on purpose: the avatar and name behind the modal
-            // have just changed, and closing immediately hides the thing
-            // the person came to check.
             setSaved(true);
         } catch (err) {
-            const data = err.response?.data ?? {};
+            let data = {};
 
-            // DRF returns {field: ["message"]} for validation and
-            // {detail, code} for everything else.
-            const perField = Object.fromEntries(
-                Object.entries(data)
-                    .filter(([, value]) => Array.isArray(value))
-                    .map(([key, value]) => [key, value[0]])
-            );
+            if (err.response && err.response.data) {
+                data = err.response.data;
+            }
 
-            if (Object.keys(perField).length) {
+            const perField = {};
+
+            for (const field in data) {
+                if (Array.isArray(data[field])) {
+                    perField[field] = data[field][0];
+                }
+            }
+
+            if (Object.keys(perField).length > 0) {
                 setFieldErrors(perField);
             }
 
-            setError(
-                data.detail ||
-                    (Object.keys(perField).length
-                        ? ""
-                        : "Couldn't save your changes. Give it another try.")
-            );
+            if (data.detail) {
+                setError(data.detail);
+            } else if (Object.keys(perField).length === 0) {
+                setError(
+                    "Couldn't save your changes. Give it another try."
+                );
+            }
         } finally {
             setLoading(false);
         }
-    };
+    }
 
-    if (!user) return null;
+    if (!user) {
+        return null;
+    }
 
     return (
         <div
@@ -135,7 +141,10 @@ export default function AccountForm({ onClose }) {
         >
             <div className="panel modal-panel">
                 <header className="section-head">
-                    <h2 className="section-title" id="account-title">
+                    <h2
+                        className="section-title"
+                        id="account-title"
+                    >
                         <UserCog /> Your account
                     </h2>
 
@@ -167,7 +176,11 @@ export default function AccountForm({ onClose }) {
                     <p className="field-hint">
                         Signed in as <strong>{user.username}</strong> ·{" "}
                         {roleLabel(user)}
-                        {user.household ? ` · ${user.household.name}` : ""}.
+
+                        {user.household
+                            ? ` · ${user.household.name}`
+                            : ""}.
+
                         Your role, household, and XP are set by the
                         household and can't be changed here.
                     </p>
@@ -180,6 +193,7 @@ export default function AccountForm({ onClose }) {
                             >
                                 First name
                             </label>
+
                             <input
                                 className="input"
                                 id="account-first-name"
@@ -188,7 +202,7 @@ export default function AccountForm({ onClose }) {
                                 onChange={handleChange}
                                 autoComplete="given-name"
                                 disabled={loading}
-                                aria-invalid={fieldErrors.first_name ? "true" : undefined}
+                                aria-invalid={Boolean(fieldErrors.first_name)}
                                 aria-describedby={
                                     fieldErrors.first_name
                                         ? "account-first-name-error"
@@ -196,6 +210,7 @@ export default function AccountForm({ onClose }) {
                                 }
                                 required
                             />
+
                             {fieldErrors.first_name && (
                                 <p
                                     className="field-error"
@@ -215,6 +230,7 @@ export default function AccountForm({ onClose }) {
                                 Last name{" "}
                                 <span className="optional">optional</span>
                             </label>
+
                             <input
                                 className="input"
                                 id="account-last-name"
@@ -223,8 +239,9 @@ export default function AccountForm({ onClose }) {
                                 onChange={handleChange}
                                 autoComplete="family-name"
                                 disabled={loading}
-                                aria-invalid={fieldErrors.last_name ? "true" : undefined}
+                                aria-invalid={Boolean(fieldErrors.last_name)}
                             />
+
                             {fieldErrors.last_name && (
                                 <p className="field-error" role="alert">
                                     {fieldErrors.last_name}
@@ -234,9 +251,14 @@ export default function AccountForm({ onClose }) {
                     </div>
 
                     <div className="field">
-                        <label className="field-label" htmlFor="account-email">
-                            Email <span className="optional">optional</span>
+                        <label
+                            className="field-label"
+                            htmlFor="account-email"
+                        >
+                            Email{" "}
+                            <span className="optional">optional</span>
                         </label>
+
                         <input
                             className="input"
                             id="account-email"
@@ -246,13 +268,14 @@ export default function AccountForm({ onClose }) {
                             onChange={handleChange}
                             autoComplete="email"
                             disabled={loading}
-                            aria-invalid={fieldErrors.email ? "true" : undefined}
+                            aria-invalid={Boolean(fieldErrors.email)}
                             aria-describedby={
                                 fieldErrors.email
                                     ? "account-email-error"
                                     : undefined
                             }
                         />
+
                         {fieldErrors.email && (
                             <p
                                 className="field-error"
@@ -284,6 +307,7 @@ export default function AccountForm({ onClose }) {
                                         onChange={handleChange}
                                         disabled={loading}
                                     />
+
                                     <span
                                         className="avatar avatar-lg"
                                         data-color={color.value}
@@ -291,6 +315,7 @@ export default function AccountForm({ onClose }) {
                                     >
                                         {initialsFor(form) || "?"}
                                     </span>
+
                                     <span className="sr-only">
                                         {color.label}
                                     </span>
@@ -315,7 +340,7 @@ export default function AccountForm({ onClose }) {
                             disabled={loading || !dirty}
                         >
                             <Check />
-                            {loading ? "Saving…" : "Save changes"}
+                            {loading ? "Saving..." : "Save changes"}
                         </button>
                     </div>
                 </form>

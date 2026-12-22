@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { Clock, Megaphone, Pencil, Pin, Plus, Trash2 } from "lucide-react";
+import {
+    Clock,
+    Megaphone,
+    Pencil,
+    Pin,
+    Plus,
+    Trash2,
+} from "lucide-react";
 
 import PageShell from "../components/PageShell";
 import SkeletonList from "../components/SkeletonList";
@@ -11,16 +18,6 @@ import { listOf, readError } from "../utils/collections";
 import { timeAgo } from "../utils/dates";
 import { initialsFromName } from "../utils/profile";
 
-/**
- * The household notice board.
- *
- * Every member reads it; only a parent pins, writes or takes something
- * down, which is the ParentWritesViewSet rule the API applies to the
- * calendar, the meal plan and lists as well.
- *
- * Ordering is the API's: pinned first, then newest. The board does not
- * re-sort, so what a parent pins is what rises for everybody.
- */
 export default function Board() {
     const { user } = useAuth();
     const isParent = user.role === "parent";
@@ -39,69 +36,184 @@ export default function Board() {
     useEffect(() => {
         let cancelled = false;
 
-        const load = async () => {
+        async function loadNotes() {
             setLoading(true);
             setError("");
 
             try {
-                const data = await getNotes({ includeExpired });
-                if (!cancelled) setNotes(listOf(data));
+                const data = await getNotes({
+                    includeExpired: includeExpired,
+                });
+
+                if (!cancelled) {
+                    setNotes(listOf(data));
+                }
             } catch (err) {
                 if (!cancelled) {
-                    setError(readError(err, "Couldn't load the board."));
+                    setError(
+                        readError(err, "Couldn't load the board.")
+                    );
+
                     setNotes([]);
                 }
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
-        };
+        }
 
-        load();
+        loadNotes();
 
         return () => {
             cancelled = true;
         };
     }, [includeExpired]);
 
-    const handleSaved = (saved) => {
+    function handleSaved(saved) {
         setNotes((previous) => {
-            const next = previous.some((entry) => entry.id === saved.id)
-                ? previous.map((entry) =>
-                      entry.id === saved.id ? saved : entry
-                  )
-                : [saved, ...previous];
+            const exists = previous.some(
+                (entry) => entry.id === saved.id
+            );
 
-            // Mirror the API's ordering so a newly pinned notice moves at
-            // once instead of waiting for the next load.
-            return [...next].sort((a, b) => {
-                if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-                return (b.created_at ?? "").localeCompare(a.created_at ?? "");
+            let next;
+
+            if (exists) {
+                next = previous.map((entry) => {
+                    if (entry.id === saved.id) {
+                        return saved;
+                    }
+
+                    return entry;
+                });
+            } else {
+                next = [saved, ...previous];
+            }
+
+            next.sort((a, b) => {
+                if (a.is_pinned !== b.is_pinned) {
+                    if (a.is_pinned) {
+                        return -1;
+                    }
+
+                    return 1;
+                }
+
+                const firstDate = a.created_at ?? "";
+                const secondDate = b.created_at ?? "";
+
+                return secondDate.localeCompare(firstDate);
             });
+
+            return next;
         });
 
         setError("");
         setNotice(`Saved “${saved.title}”.`);
-    };
+    }
 
-    const handleDelete = async (note) => {
+    async function handleDelete(note) {
         setBusyId(note.id);
         setError("");
         setNotice("");
 
         try {
             await deleteNote(note.id);
+
             setNotes((previous) =>
                 previous.filter((entry) => entry.id !== note.id)
             );
+
             setNotice(`Took down “${note.title}”.`);
         } catch (err) {
-            setError(readError(err, "Couldn't take this notice down."));
+            setError(
+                readError(err, "Couldn't take this notice down.")
+            );
         } finally {
             setBusyId(null);
         }
-    };
+    }
 
-    const pinnedCount = notes.filter((note) => note.is_pinned).length;
+    function openNewNote() {
+        setEditing(null);
+        setShowForm(true);
+    }
+
+    function openEditNote(note) {
+        setEditing(note);
+        setShowForm(true);
+    }
+
+    function closeForm() {
+        setShowForm(false);
+        setEditing(null);
+    }
+
+    const pinnedCount = notes.filter(
+        (note) => note.is_pinned
+    ).length;
+
+    let emptyMessage =
+        "Nothing is up right now. A parent posts notices here.";
+
+    if (isParent) {
+        emptyMessage =
+            "Post a notice and everyone in the household sees it.";
+    } else if (includeExpired) {
+        emptyMessage = "Nothing has been posted yet.";
+    }
+
+    let boardContent;
+
+    if (loading) {
+        boardContent = (
+            <SkeletonList
+                rows={4}
+                grid
+                label="Loading the board"
+            />
+        );
+    } else if (notes.length > 0) {
+        boardContent = (
+            <div className="note-board">
+                {notes.map((note) => (
+                    <NoteCard
+                        key={note.id}
+                        note={note}
+                        canEdit={isParent}
+                        busy={busyId === note.id}
+                        onEdit={openEditNote}
+                        onDelete={handleDelete}
+                    />
+                ))}
+            </div>
+        );
+    } else {
+        boardContent = (
+            <div className="empty">
+                <Megaphone />
+
+                <p className="empty-title">
+                    The board is clear
+                </p>
+
+                <p className="empty-text">
+                    {emptyMessage}
+                </p>
+
+                {isParent && (
+                    <button
+                        className="btn btn-primary btn-sm"
+                        type="button"
+                        onClick={openNewNote}
+                    >
+                        <Plus size={16} />
+                        Write the first one
+                    </button>
+                )}
+            </div>
+        );
+    }
 
     return (
         <PageShell
@@ -113,10 +225,7 @@ export default function Board() {
                     <button
                         className="btn btn-primary"
                         type="button"
-                        onClick={() => {
-                            setEditing(null);
-                            setShowForm(true);
-                        }}
+                        onClick={openNewNote}
                         disabled={loading}
                     >
                         <Plus size={16} />
@@ -144,7 +253,9 @@ export default function Board() {
                     </h2>
 
                     {notes.length > 0 && (
-                        <span className="tile-count">{notes.length}</span>
+                        <span className="tile-count">
+                            {notes.length}
+                        </span>
                     )}
 
                     <span className="tile-rule" />
@@ -157,64 +268,18 @@ export default function Board() {
                                 setIncludeExpired(event.target.checked)
                             }
                         />
+
                         Show expired
                     </label>
                 </header>
 
-                {loading ? (
-                    <SkeletonList rows={4} grid label="Loading the board" />
-                ) : notes.length ? (
-                    <div className="note-board">
-                        {notes.map((note) => (
-                            <NoteCard
-                                key={note.id}
-                                note={note}
-                                canEdit={isParent}
-                                busy={busyId === note.id}
-                                onEdit={(target) => {
-                                    setEditing(target);
-                                    setShowForm(true);
-                                }}
-                                onDelete={handleDelete}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="empty">
-                        <Megaphone />
-                        <p className="empty-title">The board is clear</p>
-                        <p className="empty-text">
-                            {isParent
-                                ? "Post a notice and everyone in the household sees it."
-                                : includeExpired
-                                  ? "Nothing has been posted yet."
-                                  : "Nothing is up right now. A parent posts notices here."}
-                        </p>
-
-                        {isParent && (
-                            <button
-                                className="btn btn-primary btn-sm"
-                                type="button"
-                                onClick={() => {
-                                    setEditing(null);
-                                    setShowForm(true);
-                                }}
-                            >
-                                <Plus size={16} />
-                                Write the first one
-                            </button>
-                        )}
-                    </div>
-                )}
+                {boardContent}
             </section>
 
             {showForm && (
                 <NoteForm
                     note={editing}
-                    onClose={() => {
-                        setShowForm(false);
-                        setEditing(null);
-                    }}
+                    onClose={closeForm}
                     onSaved={handleSaved}
                 />
             )}
@@ -222,18 +287,39 @@ export default function Board() {
     );
 }
 
-/** One paper slip on the board. */
 function NoteCard({ note, canEdit, busy, onEdit, onDelete }) {
     const author = note.created_by_name;
 
-    const posted = note.created_at
-        ? new Date(note.created_at).toLocaleString(undefined, {
-              month: "short",
-              day: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-          })
-        : "";
+    let posted = "";
+
+    if (note.created_at) {
+        posted = new Date(note.created_at).toLocaleString(
+            undefined,
+            {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+            }
+        );
+    }
+
+    let expiryText = "";
+
+    if (note.expires_at) {
+        if (note.is_expired) {
+            expiryText = "Expired";
+        } else {
+            const expiryDate = new Date(
+                note.expires_at
+            ).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+            });
+
+            expiryText = `Until ${expiryDate}`;
+        }
+    }
 
     return (
         <article
@@ -242,14 +328,23 @@ function NoteCard({ note, canEdit, busy, onEdit, onDelete }) {
             data-pinned={note.is_pinned ? "true" : undefined}
         >
             <header className="note-head">
-                <h3 className="note-title">{note.title}</h3>
+                <h3 className="note-title">
+                    {note.title}
+                </h3>
 
                 {note.is_pinned && (
-                    <Pin className="note-pin" aria-label="Pinned" />
+                    <Pin
+                        className="note-pin"
+                        aria-label="Pinned"
+                    />
                 )}
             </header>
 
-            {note.body && <p className="note-body">{note.body}</p>}
+            {note.body && (
+                <p className="note-body">
+                    {note.body}
+                </p>
+            )}
 
             <footer className="note-foot">
                 <span className="member">
@@ -260,22 +355,21 @@ function NoteCard({ note, canEdit, busy, onEdit, onDelete }) {
                     >
                         {author ? initialsFromName(author) : "?"}
                     </span>
+
                     {author ?? "A removed member"}
                 </span>
 
-                <time dateTime={note.created_at} title={posted}>
+                <time
+                    dateTime={note.created_at}
+                    title={posted}
+                >
                     {timeAgo(note.created_at)}
                 </time>
 
                 {note.expires_at && (
                     <span className="note-expiry">
                         <Clock aria-hidden="true" />
-                        {note.is_expired
-                            ? "Expired"
-                            : `Until ${new Date(note.expires_at).toLocaleDateString(
-                                  undefined,
-                                  { month: "short", day: "numeric" }
-                              )}`}
+                        {expiryText}
                     </span>
                 )}
             </footer>
@@ -299,7 +393,7 @@ function NoteCard({ note, canEdit, busy, onEdit, onDelete }) {
                         disabled={busy}
                     >
                         <Trash2 size={14} />
-                        {busy ? "Removing…" : "Take down"}
+                        {busy ? "Removing..." : "Take down"}
                     </button>
                 </div>
             )}

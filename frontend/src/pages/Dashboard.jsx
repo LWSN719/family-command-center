@@ -14,6 +14,7 @@ import {
 
 import AppShell from "../layouts/AppShell.jsx";
 import { useAuth } from "../context/useAuth";
+
 import LocationSearch from "../components/LocationSearch";
 import WeatherWidget from "../components/WeatherWidget";
 import HolidayWidget from "../components/HolidayWidget";
@@ -36,15 +37,30 @@ import {
     displayName,
     initialsFor,
 } from "../utils/profile";
+
 import { LOCALE } from "../utils/dates.js";
 
 function listOf(data) {
-    return Array.isArray(data) ? data : (data?.results ?? []);
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    if (data && data.results) {
+        return data.results;
+    }
+
+    return [];
 }
 
 function greeting(hour) {
-    if (hour < 12) return "Good morning";
-    if (hour < 18) return "Good afternoon";
+    if (hour < 12) {
+        return "Good morning";
+    }
+
+    if (hour < 18) {
+        return "Good afternoon";
+    }
+
     return "Good evening";
 }
 
@@ -55,46 +71,47 @@ export default function Dashboard() {
     const [household, setHousehold] = useState(null);
     const [members, setMembers] = useState([]);
     const [xp, setXp] = useState(null);
-    // Real per-level progress for every member, keyed by id. The
-    // members list carries level and balance but not progress into
-    // the level, and that curve belongs to the backend -- so we ask
-    // it per member rather than reimplementing the maths here.
     const [memberXp, setMemberXp] = useState({});
     const [weatherRefresh, setWeatherRefresh] = useState(0);
 
     const [missions, setMissions] = useState([]);
     const [missionsLoading, setMissionsLoading] = useState(true);
     const [missionsError, setMissionsError] = useState("");
+
     const [showMissionForm, setShowMissionForm] = useState(false);
     const [showAddChildForm, setShowAddChildForm] = useState(false);
-    // The child whose PIN a parent is resetting, if any.
     const [resettingPinFor, setResettingPinFor] = useState(null);
     const [managingMembers, setManagingMembers] = useState(false);
 
     const householdId = user.household?.id;
+    const isParent = user.role === "parent";
 
     useEffect(() => {
-        if (!householdId) return;
+        if (!householdId) {
+            return;
+        }
 
         let cancelled = false;
 
-        const load = async () => {
+        async function loadDashboard() {
             setMissionsLoading(true);
             setMissionsError("");
 
-            const [
-                householdResult,
-                membersResult,
-                xpResult,
-                missionsResult,
-            ] = await Promise.allSettled([
+            const results = await Promise.allSettled([
                 getHousehold(householdId),
                 getMembers(),
                 getMemberXp(user.id),
                 getMissions(),
             ]);
 
-            if (cancelled) return;
+            if (cancelled) {
+                return;
+            }
+
+            const householdResult = results[0];
+            const membersResult = results[1];
+            const xpResult = results[2];
+            const missionsResult = results[3];
 
             if (householdResult.status === "fulfilled") {
                 setHousehold(householdResult.value);
@@ -122,25 +139,30 @@ export default function Dashboard() {
             ) {
                 const roster = listOf(membersResult.value);
 
-                const summaries = await Promise.allSettled(
-                    roster.map((member) => getMemberXp(member.id))
+                const requests = roster.map((member) =>
+                    getMemberXp(member.id)
                 );
 
-                if (cancelled) return;
+                const summaries = await Promise.allSettled(requests);
 
-                setMemberXp(
-                    Object.fromEntries(
-                        summaries.flatMap((result, index) =>
-                            result.status === "fulfilled"
-                                ? [[roster[index].id, result.value]]
-                                : []
-                        )
-                    )
-                );
+                if (cancelled) {
+                    return;
+                }
+
+                const xpSummaries = {};
+
+                for (let i = 0; i < summaries.length; i++) {
+                    if (summaries[i].status === "fulfilled") {
+                        const memberId = roster[i].id;
+                        xpSummaries[memberId] = summaries[i].value;
+                    }
+                }
+
+                setMemberXp(xpSummaries);
             }
-        };
+        }
 
-        load();
+        loadDashboard();
 
         return () => {
             cancelled = true;
@@ -153,95 +175,123 @@ export default function Dashboard() {
         day: "numeric",
     });
 
-    // Back to "Who's using the app?" with the household still unlocked.
-    const handleSwitchProfile = async () => {
+    async function handleSwitchProfile() {
         await switchProfile();
         navigate("/profiles", { replace: true });
-    };
+    }
 
-    const handleSignOut = async () => {
+    async function handleSignOut() {
         await logout();
         navigate("/login", { replace: true });
-    };
+    }
 
-    const handleChildAdded = (child) => {
-        setMembers((prev) => [...prev, child]);
+    function handleChildAdded(child) {
+        setMembers((previous) => [...previous, child]);
 
-        setHousehold((prev) =>
-            prev
-                ? {
-                    ...prev,
-                    member_count:
-                        (prev.member_count ?? members.length) + 1,
+        setHousehold((previous) => {
+            if (!previous) {
+                return previous;
+            }
+
+            const memberCount =
+                previous.member_count ?? members.length;
+
+            return {
+                ...previous,
+                member_count: memberCount + 1,
+            };
+        });
+    }
+
+    function handlePinReset(member) {
+        setMembers((previous) =>
+            previous.map((entry) => {
+                if (entry.id === member.id) {
+                    return {
+                        ...entry,
+                        has_pin: true,
+                    };
                 }
-                : prev
-        );
-    };
 
-    const handlePinReset = (member) => {
+                return entry;
+            })
+        );
+    }
+
+    function handleRoleChanged(member) {
         setMembers((previous) =>
-            previous.map((entry) =>
-                entry.id === member.id ? { ...entry, has_pin: true } : entry
-            )
+            previous.map((entry) => {
+                if (entry.id === member.id) {
+                    return {
+                        ...entry,
+                        role: member.role,
+                    };
+                }
+
+                return entry;
+            })
         );
-    };
+    }
 
-    /* The server has already stored the new role by the time this runs,
-       so the roster takes the row it sent back rather than guessing. The
-       member themselves picks it up on their next load -- /auth/me/ is
-       re-read on mount and on every profile switch -- and their very next
-       request already carries it, because authorization reads the stored
-       role and not anything cached in the session. */
-    const handleRoleChanged = (member) => {
-        setMembers((previous) =>
-            previous.map((entry) =>
-                entry.id === member.id
-                    ? { ...entry, role: member.role }
-                    : entry
-            )
+    function handleMissionCreated(mission) {
+        setMissions((previous) => [mission, ...previous]);
+    }
+
+    function handleMissionUpdated(updatedMission) {
+        setMissions((previous) =>
+            previous.map((mission) => {
+                if (mission.id === updatedMission.id) {
+                    return updatedMission;
+                }
+
+                return mission;
+            })
         );
-    };
-
-    const handleMissionCreated = (mission) => {
-        setMissions((prev) => [mission, ...prev]);
-    };
-
-    const handleMissionUpdated = (updatedMission) => {
-        setMissions((prev) =>
-            prev.map((mission) =>
-                mission.id === updatedMission.id
-                    ? updatedMission
-                    : mission
-            )
-        );
-    };
-
-
-    // ---- Derived, all from data the API already returned ---------------
-    const isParent = user.role === "parent";
+    }
 
     const awaiting = missions.filter(
         (mission) => mission.status === "pending_approval"
     );
-    const open = missions.filter((mission) =>
-        ["assigned", "rejected"].includes(mission.status)
-    );
-    const mine = missions.filter((mission) => mission.assignee === user.id);
-    const myOpen = mine.filter((mission) =>
-        ["assigned", "rejected"].includes(mission.status)
+
+    const open = missions.filter(
+        (mission) =>
+            mission.status === "assigned" ||
+            mission.status === "rejected"
     );
 
-    // A child's own standing; a parent sees the whole roster instead.
-    const progress = xp
-        ? xp.xp_for_next_level
-            ? xp.xp_into_level / xp.xp_for_next_level
-            : 0
-        : 0;
+    const mine = missions.filter(
+        (mission) => mission.assignee === user.id
+    );
 
-    /* ---- The tiles both dashboards are built from ---------------------
-       A parent and a child see different things, but they should not
-       see two different designs. Each tile is defined once here and
-       placed by whichever branch wants it. */
+    const myOpen = mine.filter(
+        (mission) =>
+            mission.status === "assigned" ||
+            mission.status === "rejected"
+    );
+
+    let progress = 0;
+
+    if (xp && xp.xp_for_next_level) {
+        progress = xp.xp_into_level / xp.xp_for_next_level;
+    }
+
+    let approvalMessage = "Everything's handled.";
+
+    if (awaiting.length === 1) {
+        approvalMessage = "1 mission needs your approval.";
+    } else if (awaiting.length > 1) {
+        approvalMessage =
+            `${awaiting.length} missions need your approval.`;
+    }
+
+    let openMessage = "No open missions right now.";
+
+    if (open.length === 1) {
+        openMessage = "1 open mission across the household.";
+    } else if (open.length > 1) {
+        openMessage =
+            `${open.length} open missions across the household.`;
+    }
 
     const rosterTile = (
         <section
@@ -266,7 +316,7 @@ export default function Dashboard() {
                 )}
             </header>
 
-            {members.length ? (
+            {members.length > 0 ? (
                 <div className="roster" data-layout="cards">
                     {members.map((member) => (
                         <RosterMember
@@ -283,14 +333,17 @@ export default function Dashboard() {
                     ))}
                 </div>
             ) : (
-                <p className="tile-quiet">Just you so far.</p>
+                <p className="tile-quiet">
+                    Just you so far.
+                </p>
             )}
 
-            {/* The code a new member joins with. Parents only: it is the
-                household's front door, not a fact for everyone. */}
             {isParent && household?.invite_code && (
                 <>
-                    <p className="tile-figure-label">Invite code</p>
+                    <p className="tile-figure-label">
+                        Invite code
+                    </p>
+
                     <div className="code-display">
                         <code>{household.invite_code}</code>
                     </div>
@@ -309,7 +362,6 @@ export default function Dashboard() {
 
             <WeatherWidget refreshKey={weatherRefresh} />
 
-            {/* Only a parent sets where the household is. */}
             {isParent && householdId && (
                 <LocationSearch
                     householdId={householdId}
@@ -333,41 +385,21 @@ export default function Dashboard() {
         </section>
     );
 
-    const missionTile = (title, list, emptyLine) => (
-        <section
-            className="tile tone-missions"
-            data-accent="true"
-            data-field="true"
-        >
-            <header className="tile-head">
-                <h2 className="tile-title">
-                    <ListChecks aria-hidden="true" /> {title}
-                </h2>
+    function missionTile(title, list, emptyLine) {
+        let content;
 
-                {list.length > 0 && (
-                    <span className="tile-count">{list.length}</span>
-                )}
-
-                {isParent && (
-                    <button
-                        className="btn btn-primary btn-sm"
-                        type="button"
-                        onClick={() => setShowMissionForm(true)}
-                        disabled={missionsLoading}
-                    >
-                        <Plus size={15} />
-                        New mission
-                    </button>
-                )}
-            </header>
-
-            {missionsLoading ? (
+        if (missionsLoading) {
+            content = (
                 <SkeletonList rows={2} label="Loading missions" />
-            ) : missionsError ? (
+            );
+        } else if (missionsError) {
+            content = (
                 <div className="notice tone-danger" role="alert">
                     <p>{missionsError}</p>
                 </div>
-            ) : list.length ? (
+            );
+        } else if (list.length > 0) {
+            content = (
                 <ul className="mission-list tile-scroll">
                     {list.map((mission) => (
                         <MissionCard
@@ -379,11 +411,47 @@ export default function Dashboard() {
                         />
                     ))}
                 </ul>
-            ) : (
+            );
+        } else {
+            content = (
                 <p className="tile-quiet">{emptyLine}</p>
-            )}
-        </section>
-    );
+            );
+        }
+
+        return (
+            <section
+                className="tile tone-missions"
+                data-accent="true"
+                data-field="true"
+            >
+                <header className="tile-head">
+                    <h2 className="tile-title">
+                        <ListChecks aria-hidden="true" /> {title}
+                    </h2>
+
+                    {list.length > 0 && (
+                        <span className="tile-count">
+                            {list.length}
+                        </span>
+                    )}
+
+                    {isParent && (
+                        <button
+                            className="btn btn-primary btn-sm"
+                            type="button"
+                            onClick={() => setShowMissionForm(true)}
+                            disabled={missionsLoading}
+                        >
+                            <Plus size={15} />
+                            New mission
+                        </button>
+                    )}
+                </header>
+
+                {content}
+            </section>
+        );
+    }
 
     return (
         <AppShell
@@ -395,9 +463,11 @@ export default function Dashboard() {
                 color: user.avatar_color,
                 meta: ROLE_LABEL[user.role] ?? user.role,
                 level: xp?.level,
-                progress,
+                progress: progress,
             }}
-            counts={{ missions: isParent ? awaiting.length : myOpen.length }}
+            counts={{
+                missions: isParent ? awaiting.length : myOpen.length,
+            }}
             today={today}
             onSwitchProfile={handleSwitchProfile}
             topbarActions={
@@ -437,37 +507,18 @@ export default function Dashboard() {
             </header>
 
             {isParent ? (
-                /* ---------------- PARENT: run the household ------------
-                   Bento, and the order is the argument. Two full-width
-                   bands first: the state of the household in figures,
-                   then the household itself -- who is in it and how far
-                   each of them is round their level, which is what a
-                   parent opens this page to see.
-
-                   Under them the working split: what stops if this
-                   parent does not act, then everything else, with the
-                   reference column (weather, dates) beside it. Columns
-                   rather than a free grid down there: see .bento-col. */
                 <div className="bento">
-                    <section className="tile tile-hero" data-plain="true">
+                    <section
+                        className="tile tile-hero"
+                        data-plain="true"
+                    >
                         <div>
                             <p className="tile-hero-greeting">
-                                {awaiting.length
-                                    ? `${awaiting.length} ${
-                                          awaiting.length === 1
-                                              ? "mission needs"
-                                              : "missions need"
-                                      } your approval.`
-                                    : "Everything's handled."}
+                                {approvalMessage}
                             </p>
+
                             <p className="tile-hero-sub">
-                                {open.length
-                                    ? `${open.length} open ${
-                                          open.length === 1
-                                              ? "mission"
-                                              : "missions"
-                                      } across the household.`
-                                    : "No open missions right now."}
+                                {openMessage}
                             </p>
                         </div>
 
@@ -476,6 +527,7 @@ export default function Dashboard() {
                                 <span className="tile-figure-value">
                                     {members.length}
                                 </span>
+
                                 <span className="tile-figure-label">
                                     In the household
                                 </span>
@@ -485,6 +537,7 @@ export default function Dashboard() {
                                 <span className="tile-figure-value">
                                     {open.length}
                                 </span>
+
                                 <span className="tile-figure-label">
                                     Missions open
                                 </span>
@@ -494,11 +547,14 @@ export default function Dashboard() {
                                 <span
                                     className="tile-figure-value"
                                     data-alert={
-                                        awaiting.length > 0 ? "true" : undefined
+                                        awaiting.length > 0
+                                            ? "true"
+                                            : undefined
                                     }
                                 >
                                     {awaiting.length}
                                 </span>
+
                                 <span className="tile-figure-label">
                                     Waiting on you
                                 </span>
@@ -506,10 +562,6 @@ export default function Dashboard() {
                         </div>
                     </section>
 
-                    {/* The household itself, across the full width:
-                        every member, their level and how far round it
-                        they are. It was a list filed under the weather
-                        in the narrow column. */}
                     {rosterTile}
 
                     <div className="bento-col" data-span="8">
@@ -532,8 +584,11 @@ export default function Dashboard() {
                             </header>
 
                             {missionsLoading ? (
-                                <SkeletonList rows={1} label="Loading approvals" />
-                            ) : awaiting.length ? (
+                                <SkeletonList
+                                    rows={1}
+                                    label="Loading approvals"
+                                />
+                            ) : awaiting.length > 0 ? (
                                 <ul className="mission-list tile-scroll">
                                     {awaiting.map((mission) => (
                                         <MissionCard
@@ -547,8 +602,8 @@ export default function Dashboard() {
                                 </ul>
                             ) : (
                                 <p className="tile-quiet">
-                                    Nothing to review. Approved missions pay out
-                                    right away.
+                                    Nothing to review. Approved missions
+                                    pay out right away.
                                 </p>
                             )}
                         </section>
@@ -562,15 +617,10 @@ export default function Dashboard() {
 
                     <div className="bento-col" data-span="4">
                         {weatherTile}
-
                         {comingUpTile}
                     </div>
                 </div>
             ) : (
-                /* ---------------- CHILD: play it -----------------------
-                   The same bento as the parent sees, holding what a kid
-                   actually came for: their level, their missions, and
-                   nothing they cannot act on. */
                 <div className="bento">
                     <div className="bento-col" data-span="8">
                         <section
@@ -607,6 +657,7 @@ export default function Dashboard() {
                                                 user.xp_balance ??
                                                 0}
                                         </span>
+
                                         <span className="hero-figure-label">
                                             To spend
                                         </span>
@@ -618,6 +669,7 @@ export default function Dashboard() {
                                                 user.xp_total ??
                                                 0}
                                         </span>
+
                                         <span className="hero-figure-label">
                                             Earned all time
                                         </span>
@@ -627,6 +679,7 @@ export default function Dashboard() {
                                         <span className="hero-figure-value">
                                             {myOpen.length}
                                         </span>
+
                                         <span className="hero-figure-label">
                                             Missions to do
                                         </span>
@@ -640,12 +693,10 @@ export default function Dashboard() {
                                                 ? `${xp.xp_into_level} / ${xp.xp_for_next_level} XP`
                                                 : "\u00a0"}
                                         </span>
+
                                         <span>
                                             {xp
-                                                ? `${
-                                                      xp.xp_for_next_level -
-                                                      xp.xp_into_level
-                                                  } to level ${xp.level + 1}`
+                                                ? `${xp.xp_for_next_level - xp.xp_into_level} to level ${xp.level + 1}`
                                                 : "\u00a0"}
                                         </span>
                                     </div>
@@ -672,9 +723,7 @@ export default function Dashboard() {
 
                     <div className="bento-col" data-span="4">
                         {weatherTile}
-
                         {rosterTile}
-
                         {comingUpTile}
                     </div>
                 </div>
@@ -716,28 +765,27 @@ export default function Dashboard() {
     );
 }
 
-/**
- * One member in the household roster.
- *
- * XP and level come from the members endpoint, which withholds them from
- * a child looking at anybody but themselves -- so when they are null the
- * row simply shows the person, with no invented numbers.
- */
 function RosterMember({ member, summary, isSelf, onResetPin }) {
     const level = summary?.level ?? member.level;
     const balance = summary?.xp_balance ?? member.xp_balance;
 
-    // Only draw a ring we can fill honestly. Without the summary there is
-    // no progress to show, so the avatar stands on its own.
-    const progress =
-        summary && summary.xp_for_next_level
-            ? summary.xp_into_level / summary.xp_for_next_level
-            : 0;
+    let progress = 0;
+
+    if (summary && summary.xp_for_next_level) {
+        progress =
+            summary.xp_into_level / summary.xp_for_next_level;
+    }
 
     return (
-        <div className="roster-member" data-self={isSelf ? "true" : undefined}>
+        <div
+            className="roster-member"
+            data-self={isSelf ? "true" : undefined}
+        >
             <span className="xp-ring-wrap">
-                <span className="xp-ring xp-ring-md" style={{ "--p": progress }}>
+                <span
+                    className="xp-ring xp-ring-md"
+                    style={{ "--p": progress }}
+                >
                     <span
                         className="avatar"
                         data-color={member.avatar_color}
@@ -748,23 +796,25 @@ function RosterMember({ member, summary, isSelf, onResetPin }) {
                 </span>
 
                 {level != null && (
-                    <span className="xp-ring-level">{level}</span>
+                    <span className="xp-ring-level">
+                        {level}
+                    </span>
                 )}
             </span>
 
             <div className="roster-main">
                 <p className="roster-name">
                     {member.display_name ?? displayName(member)}
-                    {isSelf && <span className="roster-role">You</span>}
+
+                    {isSelf && (
+                        <span className="roster-role">You</span>
+                    )}
                 </p>
 
                 <p className="roster-role">
                     {ROLE_LABEL[member.role] ?? member.role}
                 </p>
 
-                {/* The ring says how far round the level they are; this
-                    says it again at a size you can read across a room.
-                    Only drawn when the API gave us real progress. */}
                 {summary != null && (
                     <span
                         className="roster-bar"
@@ -776,7 +826,9 @@ function RosterMember({ member, summary, isSelf, onResetPin }) {
 
             <div className="roster-stat">
                 {balance != null && (
-                    <span className="roster-xp">{balance}</span>
+                    <span className="roster-xp">
+                        {balance}
+                    </span>
                 )}
 
                 {summary && (
