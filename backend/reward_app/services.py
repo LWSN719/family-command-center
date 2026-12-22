@@ -120,7 +120,6 @@ def refund(redemption, actor, note=""):
         created_by=actor,
     )
 
-    # Put the unit back on the shelf.
     if locked.reward_id is not None:
         reward = Reward.objects.select_for_update().get(pk=locked.reward_id)
         if reward.stock is not None:

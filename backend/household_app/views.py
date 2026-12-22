@@ -87,7 +87,6 @@ class HouseholdViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         household = serializer.save()
 
-        # The creator is automatically the household's first parent.
         request.user.household = household
         request.user.role = "parent"
         request.user.save(update_fields=["household", "role"])
