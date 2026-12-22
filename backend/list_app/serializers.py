@@ -20,12 +20,25 @@ class ListItemSerializer(serializers.ModelSerializer):
             "done_by_name",
             "added_by",
         ]
-        read_only_fields = ["id", "done_at", "done_by", "added_by", "shopping_list"]
+
+        read_only_fields = [
+            "id",
+            "done_at",
+            "done_by",
+            "added_by",
+            "shopping_list"
+        ]
 
     def get_done_by_name(self, obj):
         if obj.done_by is None:
             return None
-        return obj.done_by.get_full_name() or obj.done_by.username
+
+        full_name = obj.done_by.get_full_name()
+
+        if full_name:
+            return full_name
+
+        return obj.done_by.username
 
 
 class ShoppingListSerializer(serializers.ModelSerializer):
@@ -42,13 +55,26 @@ class ShoppingListSerializer(serializers.ModelSerializer):
             "done_count",
             "created_by",
         ]
-        read_only_fields = ["id", "created_by", "item_count", "done_count"]
+
+        read_only_fields = [
+            "id",
+            "created_by",
+            "item_count",
+            "done_count"
+        ]
 
     def get_item_count(self, obj):
-        return getattr(obj, "item_count_annotated", None) or obj.items.count()
+        item_count = getattr(obj, "item_count_annotated", None)
+
+        if item_count is not None:
+            return item_count
+
+        return obj.items.count()
 
     def get_done_count(self, obj):
-        annotated = getattr(obj, "done_count_annotated", None)
-        if annotated is not None:
-            return annotated
+        done_count = getattr(obj, "done_count_annotated", None)
+
+        if done_count is not None:
+            return done_count
+
         return obj.items.filter(is_done=True).count()

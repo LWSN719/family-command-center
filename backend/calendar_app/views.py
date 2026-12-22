@@ -12,15 +12,12 @@ from .serializers import EventSerializer
 
 
 class EventViewSet(ParentWritesViewSet):
-    """/api/events/
-
-    The calendar is shared: every member reads the whole household's events.
-    Only parents create, change or delete them.
-    """
-
     parent_required_message = "Only a parent can change the calendar."
 
-    queryset = Event.objects.prefetch_related("attendees").select_related("created_by")
+    queryset = Event.objects.prefetch_related(
+        "attendees"
+    ).select_related("created_by")
+
     serializer_class = EventSerializer
     permission_classes = [IsHouseholdMember]
 
@@ -35,10 +32,9 @@ class EventViewSet(ParentWritesViewSet):
 
         start = parse_date(params.get("start"))
         end = parse_date(params.get("end"))
+        member = params.get("member")
 
         if start is None and end is None:
-            # Omitting both defaults to the current week in the household
-            # timezone. Weeks run Monday to Sunday (ISO 8601).
             start, end = current_week(zone)
         elif start is None:
             start = end
@@ -49,14 +45,21 @@ class EventViewSet(ParentWritesViewSet):
             start, end = end, start
 
         start_utc, end_utc = range_bounds(start, end, zone)
-        queryset = queryset.filter(starts_at__gte=start_utc, starts_at__lte=end_utc)
 
-        member = params.get("member")
+        queryset = queryset.filter(
+            starts_at__gte=start_utc,
+            starts_at__lte=end_utc
+        )
+
         if member:
             if member == "me":
-                queryset = queryset.filter(attendees=self.request.user)
+                queryset = queryset.filter(
+                    attendees=self.request.user
+                )
             elif member.isdigit():
-                queryset = queryset.filter(attendees__id=int(member))
+                queryset = queryset.filter(
+                    attendees__id=int(member)
+                )
             else:
                 queryset = queryset.none()
 

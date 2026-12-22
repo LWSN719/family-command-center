@@ -1,8 +1,3 @@
-"""WMO weather code -> text and icon.
-
-Resolved server-side so the frontend never ships a lookup table.
-"""
-
 WMO_CODES = {
     0: ("Clear sky", "sun"),
     1: ("Mainly clear", "sun-dim"),
@@ -38,8 +33,9 @@ UNKNOWN = ("Unknown", "circle-help")
 
 
 def describe(code):
-    """(condition, icon) for a WMO code; never raises on an unknown code."""
     try:
-        return WMO_CODES.get(int(code), UNKNOWN)
+        code = int(code)
     except (TypeError, ValueError):
         return UNKNOWN
+
+    return WMO_CODES.get(code, UNKNOWN)

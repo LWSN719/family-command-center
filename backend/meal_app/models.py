@@ -3,8 +3,6 @@ from django.db import models
 
 
 class Meal(models.Model):
-    """One planned meal on one day."""
-
     BREAKFAST = "breakfast"
     LUNCH = "lunch"
     DINNER = "dinner"
@@ -18,20 +16,29 @@ class Meal(models.Model):
     ]
 
     household = models.ForeignKey(
-        "household_app.Household", on_delete=models.CASCADE, related_name="meals"
+        "household_app.Household",
+        on_delete=models.CASCADE,
+        related_name="meals"
     )
+
     date = models.DateField(db_index=True)
-    slot = models.CharField(max_length=20, choices=SLOT_CHOICES, default=DINNER)
+
+    slot = models.CharField(
+        max_length=20,
+        choices=SLOT_CHOICES,
+        default=DINNER
+    )
 
     name = models.CharField(max_length=200)
     notes = models.TextField(blank=True)
     recipe_url = models.URLField(blank=True)
+
     cook = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="meals_cooking",
+        related_name="meals_cooking"
     )
 
     created_by = models.ForeignKey(
@@ -39,18 +46,23 @@ class Meal(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="meals_created",
+        related_name="meals_created"
     )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["date", "slot", "id"]
-        indexes = [models.Index(fields=["household", "date"])]
+
+        indexes = [
+            models.Index(fields=["household", "date"])
+        ]
+
         constraints = [
             models.UniqueConstraint(
                 fields=["household", "date", "slot"],
-                name="one_meal_per_slot_per_day",
+                name="one_meal_per_slot_per_day"
             )
         ]
 
